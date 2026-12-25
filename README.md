@@ -9,6 +9,11 @@ monochrome album art and a waveform scrubber. On desktop it is a three-panel wor
 persistent Now Playing rail; on phones and tablets it becomes a touch-first app with a black
 mini-player, a four-tab bottom bar and a full-height Now Playing sheet.
 
+**Try it live:** [argonite14.github.io/sona](https://argonite14.github.io/sona/) — the hosted
+version includes the seven bundled lossless demo tracks, synced lyrics and importing your own
+FLAC files. The PC-folder streaming bridge is only available when you run Sona locally (see
+[Deployment](#deployment)).
+
 ## Highlights
 
 - **FLAC first.** Bundled 16-bit / 44.1 kHz lossless demo tracks plus full support for your own
@@ -217,11 +222,35 @@ vite.config.ts     Vite + PWA manifest and Workbox configuration
 
 ## Deployment
 
-The build output in `dist/` is a fully static site. Upload it to any static host or subpath-free
-static server that serves HTTPS (Netlify, Vercel, GitHub Pages, Cloudflare Pages, nginx, Azure
-Static Web Apps). The manifest, service worker and Workbox precache assume the site is served
-from the domain root (`/`); for a subpath, set Vite’s `base` and the manifest `start_url` /
-`scope` together.
+The build output in `dist/` is a fully static site. A default `npm run build` targets the domain
+root (`/`), ready for Netlify, Vercel, Cloudflare Pages, nginx, Azure Static Web Apps and similar
+hosts. Hash-based routes need no rewrite rules.
+
+### GitHub Pages
+
+The live site at **https://argonite14.github.io/sona/** is deployed automatically by
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) on every push to `main` (or
+manually from the Actions tab). The workflow installs dependencies with `npm ci`, builds with
+
+```powershell
+$env:GITHUB_PAGES_BASE='/sona/'; npm run build
+```
+
+and publishes `dist/` through GitHub Pages’ artifact deployment. `GITHUB_PAGES_BASE` tells Vite
+(and therefore the manifest `start_url` / `scope` / `id`, icons, shortcuts and service-worker
+`base`) that the app lives under `/sona/`. To host the repo under a different Pages path, change
+the value in the workflow (or fork with another repository name). In the repository settings,
+Pages must be set to deploy from **GitHub Actions** — the workflow does the rest.
+
+Because Pages only serves static files, `/sona/api/local-library` is absent there: the hosted app
+behaves like any other static deployment, using the bundled samples plus files you import in the
+browser. Lyrics for the demo tracks are built in; local-folder lyrics and LRCLIB lookups require
+running locally on the PC.
+
+### Other static hosts
+
+Use `npm run build` for the domain root. For a subpath, set `GITHUB_PAGES_BASE=/your-subpath/`
+while building — the manifest, service worker and Workbox precache follow Vite’s `base`.
 
 `vite preview` and `npm run dev` listen on all interfaces, which makes it easy to open the app
 from a phone on the same network (and lets the phone stream the PC folder while the server is
