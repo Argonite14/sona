@@ -1,0 +1,33 @@
+{
+  "name": "sona-music",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Sona — a calm, lossless music player for the web and your pocket.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit --pretty false",
+    "generate:demo": "python scripts/generate_demo_audio.py",
+    "generate:icons": "python scripts/generate_icons.py",
+    "generate:covers": "node scripts/generate_covers.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.2.5",
+    "lucide-react": "^0.468.0",
+    "music-metadata": "^11.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright-core": "^1.49.1",
+    "typescript": "~5.7.2",
+    "vite": "^6.0.5",
+    "vite-plugin-pwa": "^0.21.1"
+  }
+}

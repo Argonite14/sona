@@ -1,0 +1,301 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a1014"/>
+      <stop offset=".48" stop-color="#17242a"/>
+      <stop offset=".8" stop-color="#243238"/>
+      <stop offset="1" stop-color="#0c1114"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fbf7e9" stop-opacity=".95"/>
+      <stop offset=".22" stop-color="#f1ead6" stop-opacity=".5"/>
+      <stop offset=".55" stop-color="#b8c8c9" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#b8c8c9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moon" cx="38%" cy="34%" r="72%">
+      <stop offset="0" stop-color="#fffdf5"/>
+      <stop offset=".6" stop-color="#e7e1cf"/>
+      <stop offset="1" stop-color="#b9b5a8"/>
+    </radialGradient>
+    <linearGradient id="hillBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f2f34"/>
+      <stop offset="1" stop-color="#0c1316"/>
+    </linearGradient>
+    <linearGradient id="hillFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1114"/>
+      <stop offset="1" stop-color="#040607"/>
+    </linearGradient>
+    <linearGradient id="trunk" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#04070a"/>
+      <stop offset=".7" stop-color="#0a1215"/>
+      <stop offset="1" stop-color="#5e7376" stop-opacity=".75"/>
+    </linearGradient>
+    <linearGradient id="canopy" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#060b0e" stop-opacity=".35"/>
+      <stop offset=".5" stop-color="#0e1a1e" stop-opacity=".82"/>
+      <stop offset="1" stop-color="#030607"/>
+    </linearGradient>
+    <filter id="moonBlur"><feGaussianBlur stdDeviation="20"/></filter>
+    <filter id="rough" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.016" numOctaves="4" seed="17" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="24" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="canopyFilter" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="3" seed="5" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="34" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="1.4"/>
+    </filter>
+    <filter id="mist"><feGaussianBlur stdDeviation="26"/></filter>
+    
+  <filter id="grain-13" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="13" stitchTiles="stitch" result="n"/>
+    <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+    <feComponentTransfer in="g" result="g2">
+      <feFuncA type="linear" slope="0.3" intercept="0"/>
+    </feComponentTransfer>
+    <feBlend in="SourceGraphic" in2="g2" mode="overlay"/>
+  </filter>
+  </defs>
+
+  <g filter="url(#grain-13)">
+    <rect width="1000" height="1000" fill="url(#sky)"/>
+
+    <!-- stars -->
+    <g fill="#e9eadf">
+      <circle cx="92" cy="110" r="2.3" opacity=".7"/><circle cx="188" cy="210" r="1.3" opacity=".5"/>
+      <circle cx="284" cy="86" r="1.7" opacity=".6"/><circle cx="378" cy="170" r="1.1" opacity=".55"/>
+      <circle cx="470" cy="72" r="1.6" opacity=".6"/><circle cx="742" cy="104" r="2.1" opacity=".65"/>
+      <circle cx="842" cy="196" r="1.4" opacity=".5"/><circle cx="912" cy="88" r="1.8" opacity=".6"/>
+      <circle cx="116" cy="330" r="1.2" opacity=".4"/><circle cx="898" cy="352" r="1.5" opacity=".5"/>
+      <circle cx="640" cy="182" r="1.1" opacity=".45"/><circle cx="320" cy="300" r="1.4" opacity=".5"/>
+    </g>
+
+    <!-- moon -->
+    <circle cx="524" cy="300" r="330" fill="url(#moonGlow)"/>
+    <circle cx="524" cy="300" r="172" fill="#f3eedf" opacity=".28" filter="url(#moonBlur)"/>
+    <g filter="url(#rough)">
+      <circle cx="524" cy="300" r="132" fill="url(#moon)"/>
+    </g>
+    <g fill="#a8a494" opacity=".22" filter="url(#moonBlur)">
+      <ellipse cx="480" cy="268" rx="30" ry="22"/>
+      <ellipse cx="566" cy="336" rx="42" ry="26"/>
+      <ellipse cx="510" cy="372" rx="20" ry="13"/>
+    </g>
+
+    <!-- thin clouds -->
+    <g fill="#d9e2e2" opacity=".17" filter="url(#mist)">
+      <ellipse cx="380" cy="398" rx="240" ry="18"/>
+      <ellipse cx="650" cy="460" rx="280" ry="22"/>
+      <ellipse cx="240" cy="482" rx="180" ry="14"/>
+    </g>
+
+    <!-- far hills -->
+    <path d="M0 640 C140 570 280 606 410 628 C560 654 640 574 780 588 C880 598 950 626 1000 612 L1000 1000 L0 1000 Z" fill="url(#hillBack)" filter="url(#rough)"/>
+    <!-- mist band -->
+    <ellipse cx="480" cy="690" rx="520" ry="42" fill="#b8c7c8" opacity=".24" filter="url(#mist)"/>
+
+    <!-- orchard: far row -->
+    <g opacity=".55">
+      
+        <g>
+          <path d="M60 716 C62 665.4 58 633.2 60 591.8" stroke="#0c1619" stroke-width="6.8999999999999995" fill="none" stroke-linecap="round"/>
+          <g filter="url(#canopyFilter)">
+            <ellipse cx="43.900000000000006" cy="589.5" rx="39.56" ry="33.12" fill="url(#canopy)"/>
+            <ellipse cx="79.32" cy="598.7" rx="35.88" ry="30.360000000000003" fill="url(#canopy)"/>
+            <ellipse cx="60" cy="563.28" rx="37.72" ry="32.199999999999996" fill="url(#canopy)"/>
+          </g>
+        </g>
+        <g>
+          <path d="M166 700 C168 645 164 610 166 565" stroke="#0c1619" stroke-width="7.5" fill="none" stroke-linecap="round"/>
+          <g filter="url(#canopyFilter)">
+            <ellipse cx="148.5" cy="562.5" rx="43" ry="36" fill="url(#canopy)"/>
+            <ellipse cx="187" cy="572.5" rx="39" ry="33" fill="url(#canopy)"/>
+            <ellipse cx="166" cy="534" rx="41" ry="35" fill="url(#canopy)"/>
+          </g>
+        </g>
+        <g>
+          <path d="M274 708 C276 659.6 272 628.8 274 589.2" stroke="#0c1619" stroke-width="6.6" fill="none" stroke-linecap="round"/>
+          <g filter="url(#canopyFilter)">
+            <ellipse cx="258.6" cy="587" rx="37.839999999999996" ry="31.68" fill="url(#canopy)"/>
+            <ellipse cx="292.48" cy="595.8" rx="34.32" ry="29.040000000000003" fill="url(#canopy)"/>
+            <ellipse cx="274" cy="561.9200000000001" rx="36.08" ry="30.799999999999997" fill="url(#canopy)"/>
+          </g>
+        </g>
+        <g>
+          <path d="M382 690 C384 637.2 380 603.6 382 560.4" stroke="#0c1619" stroke-width="7.199999999999999" fill="none" stroke-linecap="round"/>
+          <g filter="url(#canopyFilter)">
+            <ellipse cx="365.2" cy="558" rx="41.28" ry="34.56" fill="url(#canopy)"/>
+            <ellipse cx="402.16" cy="567.6" rx="37.44" ry="31.68" fill="url(#canopy)"/>
+            <ellipse cx="382" cy="530.64" rx="39.36" ry="33.599999999999994" fill="url(#canopy)"/>
+          </g>
+        </g>
+        <g>
+          <path d="M488 700 C490 653.8 486 624.4 488 586.6" stroke="#0c1619" stroke-width="6.3" fill="none" stroke-linecap="round"/>
+          <g filter="url(#canopyFilter)">
+            <ellipse cx="473.3" cy="584.5" rx="36.12" ry="30.24" fill="url(#canopy)"/>
+            <ellipse cx="505.64" cy="592.9" rx="32.76" ry="27.720000000000002" fill="url(#canopy)"/>
+            <ellipse cx="488" cy="560.56" rx="34.44" ry="29.4" fill="url(#canopy)"/>
+          </g>
+        </g>
+        <g>
+          <path d="M594 692 C596 641.4 592 609.2 594 567.8" stroke="#0c1619" stroke-width="6.8999999999999995" fill="none" stroke-linecap="round"/>
+          <g filter="url(#canopyFilter)">
+            <ellipse cx="577.9" cy="565.5" rx="39.56" ry="33.12" fill="url(#canopy)"/>
+            <ellipse cx="613.32" cy="574.7" rx="35.88" ry="30.360000000000003" fill="url(#canopy)"/>
+            <ellipse cx="594" cy="539.28" rx="37.72" ry="32.199999999999996" fill="url(#canopy)"/>
+          </g>
+        </g>
+        <g>
+          <path d="M704 702 C706 653.6 702 622.8 704 583.2" stroke="#0c1619" stroke-width="6.6" fill="none" stroke-linecap="round"/>
+          <g filter="url(#canopyFilter)">
+            <ellipse cx="688.6" cy="581" rx="37.839999999999996" ry="31.68" fill="url(#canopy)"/>
+            <ellipse cx="722.48" cy="589.8" rx="34.32" ry="29.040000000000003" fill="url(#canopy)"/>
+            <ellipse cx="704" cy="555.9200000000001" rx="36.08" ry="30.799999999999997" fill="url(#canopy)"/>
+          </g>
+        </g>
+        <g>
+          <path d="M812 684 C814 640 810 612 812 576" stroke="#0c1619" stroke-width="6" fill="none" stroke-linecap="round"/>
+          <g filter="url(#canopyFilter)">
+            <ellipse cx="798" cy="574" rx="34.4" ry="28.799999999999997" fill="url(#canopy)"/>
+            <ellipse cx="828.8" cy="582" rx="31.200000000000003" ry="26.400000000000002" fill="url(#canopy)"/>
+            <ellipse cx="812" cy="551.2" rx="32.8" ry="28" fill="url(#canopy)"/>
+          </g>
+        </g>
+        <g>
+          <path d="M910 700 C912 649.4 908 617.2 910 575.8" stroke="#0c1619" stroke-width="6.8999999999999995" fill="none" stroke-linecap="round"/>
+          <g filter="url(#canopyFilter)">
+            <ellipse cx="893.9" cy="573.5" rx="39.56" ry="33.12" fill="url(#canopy)"/>
+            <ellipse cx="929.32" cy="582.7" rx="35.88" ry="30.360000000000003" fill="url(#canopy)"/>
+            <ellipse cx="910" cy="547.28" rx="37.72" ry="32.199999999999996" fill="url(#canopy)"/>
+          </g>
+        </g>
+        <g>
+          <path d="M982 692 C984 650.2 980 623.6 982 589.4" stroke="#0c1619" stroke-width="5.7" fill="none" stroke-linecap="round"/>
+          <g filter="url(#canopyFilter)">
+            <ellipse cx="968.7" cy="587.5" rx="32.68" ry="27.36" fill="url(#canopy)"/>
+            <ellipse cx="997.96" cy="595.1" rx="29.64" ry="25.080000000000002" fill="url(#canopy)"/>
+            <ellipse cx="982" cy="565.84" rx="31.159999999999997" ry="26.599999999999998" fill="url(#canopy)"/>
+          </g>
+        </g>
+    </g>
+    <ellipse cx="500" cy="744" rx="540" ry="34" fill="#9fb0b4" opacity=".2" filter="url(#mist)"/>
+
+    <!-- orchard: near row -->
+    <g>
+      
+        <g>
+          <path d="M121.76 882 C131.84 747.6 115.03999999999999 658 124 596.4000000000001
+                   L135.2 602 C132.96 702.8 140.8 781.2 143.04 882 Z" fill="url(#trunk)"/>
+          <path d="M124 658 C68 613.2 41.120000000000005 568.4000000000001 32.16000000000001 519.12
+                   M128.48 646.8 C173.28 610.96 195.68 568.4000000000001 204.64 530.3199999999999" fill="none" stroke="#0a1215" stroke-width="8.4" stroke-linecap="round"/>
+          <g filter="url(#canopyFilter)">
+            <ellipse cx="74.72" cy="505.68" rx="69.44" ry="56" fill="url(#canopy)"/>
+            <ellipse cx="171.04" cy="512.4000000000001" rx="67.2" ry="53.76" fill="url(#canopy)"/>
+            <ellipse cx="124" cy="449.68" rx="71.68" ry="60.480000000000004" fill="url(#canopy)"/>
+            <ellipse cx="112.8" cy="521.3599999999999" rx="58.24" ry="48.16" fill="url(#canopy)"/>
+          </g>
+          <g fill="#d7dedb" opacity=".28">
+            <circle cx="61.279999999999994" cy="474.32" r="2.016"/>
+            <circle cx="162.08" cy="454.16" r="1.568"/>
+            <circle cx="182.24" cy="503.44" r="2.016"/>
+            <circle cx="106.08" cy="416.08" r="1.568"/>
+            <circle cx="83.68" cy="516.88" r="1.344"/>
+          </g>
+          <!-- hanging fruit glints -->
+          <g fill="#ece9db" opacity=".65">
+            <circle cx="139.68" cy="546" r="3.136"/>
+            <circle cx="173.28" cy="537.04" r="2.464"/>
+            <circle cx="92.64" cy="534.8" r="2.24"/>
+          </g>
+        </g>
+        <g>
+          <path d="M434.04 854 C442.86 736.4 428.16 658 436 604.1
+                   L445.8 609 C443.84 697.2 450.7 765.8 452.66 854 Z" fill="url(#trunk)"/>
+          <path d="M436 658 C387 618.8 363.48 579.6 355.64 536.48
+                   M439.92 648.2 C479.12 616.84 498.72 579.6 506.56 546.28" fill="none" stroke="#0a1215" stroke-width="7.35" stroke-linecap="round"/>
+          <g filter="url(#canopyFilter)">
+            <ellipse cx="392.88" cy="524.72" rx="60.76" ry="49" fill="url(#canopy)"/>
+            <ellipse cx="477.15999999999997" cy="530.6" rx="58.8" ry="47.04" fill="url(#canopy)"/>
+            <ellipse cx="436" cy="475.72" rx="62.72" ry="52.92" fill="url(#canopy)"/>
+            <ellipse cx="426.2" cy="538.44" rx="50.96" ry="42.14" fill="url(#canopy)"/>
+          </g>
+          <g fill="#d7dedb" opacity=".28">
+            <circle cx="381.12" cy="497.28" r="1.7639999999999998"/>
+            <circle cx="469.32" cy="479.64000000000004" r="1.372"/>
+            <circle cx="486.96" cy="522.76" r="1.7639999999999998"/>
+            <circle cx="420.32" cy="446.32" r="1.372"/>
+            <circle cx="400.72" cy="534.52" r="1.176"/>
+          </g>
+          <!-- hanging fruit glints -->
+          <g fill="#ece9db" opacity=".65">
+            <circle cx="449.72" cy="560" r="2.744"/>
+            <circle cx="479.12" cy="552.16" r="2.1559999999999997"/>
+            <circle cx="408.56" cy="550.2" r="1.96"/>
+          </g>
+        </g>
+        <g>
+          <path d="M745.92 874 C755.28 749.2 739.68 666 748 608.8
+                   L758.4 614 C756.32 707.6 763.6 780.4 765.68 874 Z" fill="url(#trunk)"/>
+          <path d="M748 666 C696 624.4 671.04 582.8 662.72 537.04
+                   M752.16 655.6 C793.76 622.3199999999999 814.56 582.8 822.88 547.44" fill="none" stroke="#0a1215" stroke-width="7.8" stroke-linecap="round"/>
+          <g filter="url(#canopyFilter)">
+            <ellipse cx="702.24" cy="524.56" rx="64.48" ry="52" fill="url(#canopy)"/>
+            <ellipse cx="791.68" cy="530.8" rx="62.4" ry="49.92" fill="url(#canopy)"/>
+            <ellipse cx="748" cy="472.56" rx="66.56" ry="56.160000000000004" fill="url(#canopy)"/>
+            <ellipse cx="737.6" cy="539.12" rx="54.08" ry="44.72" fill="url(#canopy)"/>
+          </g>
+          <g fill="#d7dedb" opacity=".28">
+            <circle cx="689.76" cy="495.44" r="1.8719999999999999"/>
+            <circle cx="783.36" cy="476.72" r="1.456"/>
+            <circle cx="802.08" cy="522.48" r="1.8719999999999999"/>
+            <circle cx="731.36" cy="441.36" r="1.456"/>
+            <circle cx="710.56" cy="534.96" r="1.248"/>
+          </g>
+          <!-- hanging fruit glints -->
+          <g fill="#ece9db" opacity=".65">
+            <circle cx="762.56" cy="562" r="2.912"/>
+            <circle cx="793.76" cy="553.6800000000001" r="2.288"/>
+            <circle cx="718.88" cy="551.5999999999999" r="2.08"/>
+          </g>
+        </g>
+        <g>
+          <path d="M953.52 898 C964.68 749.2 946.08 650 956 581.8
+                   L968.4 588 C965.92 699.6 974.6 786.4 977.08 898 Z" fill="url(#trunk)"/>
+          <path d="M956 650 C894 600.4000000000001 864.24 550.8 854.32 496.23999999999995
+                   M960.96 637.5999999999999 C1010.56 597.9200000000001 1035.36 550.8 1045.28 508.64" fill="none" stroke="#0a1215" stroke-width="9.299999999999999" stroke-linecap="round"/>
+          <g filter="url(#canopyFilter)">
+            <ellipse cx="901.44" cy="481.36" rx="76.88" ry="62" fill="url(#canopy)"/>
+            <ellipse cx="1008.08" cy="488.8" rx="74.39999999999999" ry="59.519999999999996" fill="url(#canopy)"/>
+            <ellipse cx="956" cy="419.36" rx="79.36" ry="66.96000000000001" fill="url(#canopy)"/>
+            <ellipse cx="943.6" cy="498.71999999999997" rx="64.48" ry="53.32" fill="url(#canopy)"/>
+          </g>
+          <g fill="#d7dedb" opacity=".28">
+            <circle cx="886.56" cy="446.64" r="2.2319999999999998"/>
+            <circle cx="998.16" cy="424.32" r="1.736"/>
+            <circle cx="1020.48" cy="478.88" r="2.2319999999999998"/>
+            <circle cx="936.16" cy="382.15999999999997" r="1.736"/>
+            <circle cx="911.36" cy="493.76000000000005" r="1.488"/>
+          </g>
+          <!-- hanging fruit glints -->
+          <g fill="#ece9db" opacity=".65">
+            <circle cx="973.36" cy="526" r="3.472"/>
+            <circle cx="1010.56" cy="516.0799999999999" r="2.7279999999999998"/>
+            <circle cx="921.28" cy="513.5999999999999" r="2.48"/>
+          </g>
+        </g>
+    </g>
+
+    <!-- foreground ground & grasses -->
+    <path d="M0 840 C180 810 360 842 540 834 C720 826 880 802 1000 824 L1000 1000 L0 1000 Z" fill="url(#hillFront)"/>
+    <g stroke="#05090b" stroke-width="4" stroke-linecap="round" fill="none">
+      <path d="M40 1000 C36 983 32 972.8 28 966"/><path d="M72 1000 C68 964.5 85 943.2 91.5 929"/><path d="M104 1000 C100 970 86 952 77 940"/><path d="M160 1000 C156 975.5 169 960.8 173.5 951"/><path d="M286 1000 C282 981 272 969.6 265 962"/><path d="M334 1000 C330 962.5 353 940 362.5 925"/><path d="M604 1000 C600 968 594 948.8 589 936"/><path d="M654 1000 C650 973.5 669 957.6 676.5 947"/><path d="M836 1000 C832 979 816 966.4 806 958"/><path d="M878 1000 C874 960.5 889 936.8 894.5 921"/><path d="M928 1000 C924 966 912 945.6 904 932"/><path d="M968 1000 C964 971.5 989 954.4 999.5 943"/>
+    </g>
+
+    <!-- caption -->
+    <g fill="#ecebe2" font-family="'Segoe UI', Arial, sans-serif" letter-spacing="7">
+      <text x="64" y="936" font-size="19" font-weight="600" opacity=".88">THE QUIET HOURS</text>
+      <text x="64" y="964" font-size="13" opacity=".5">NIGHT ORCHARD</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,132 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">
+  <defs>
+    <radialGradient id="bg" cx="42%" cy="38%" r="85%">
+      <stop offset="0" stop-color="#262c34"/>
+      <stop offset=".55" stop-color="#12161b"/>
+      <stop offset="1" stop-color="#080a0d"/>
+    </radialGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fbf8f0"/>
+      <stop offset=".55" stop-color="#e3e0d8"/>
+      <stop offset="1" stop-color="#b9b8b3"/>
+    </linearGradient>
+    <linearGradient id="leafShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#000000" stop-opacity=".25"/>
+    </linearGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="72%">
+      <stop offset=".55" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".6"/>
+    </radialGradient>
+    <filter id="leafTexture" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035 0.06" numOctaves="4" seed="11" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="17" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="4" result="fine"/>
+      <feColorMatrix in="fine" type="matrix" values="0 0 0 0 0.24  0 0 0 0 0.23  0 0 0 0 0.22  0 0 0 .36 0" result="fineC"/>
+      <feComposite in="fineC" in2="d" operator="in" result="fineIn"/>
+      <feMerge><feMergeNode in="d"/><feMergeNode in="fineIn"/></feMerge>
+    </filter>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="26" stdDeviation="28" flood-color="#000" flood-opacity=".6"/>
+    </filter>
+    <filter id="bigLeaf" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="3" seed="21" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="46" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="1.2"/>
+    </filter>
+    
+  <filter id="grain-5" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.78" numOctaves="3" seed="5" stitchTiles="stitch" result="n"/>
+    <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+    <feComponentTransfer in="g" result="g2">
+      <feFuncA type="linear" slope="0.32" intercept="0"/>
+    </feComponentTransfer>
+    <feBlend in="SourceGraphic" in2="g2" mode="overlay"/>
+  </filter>
+  </defs>
+
+  <g filter="url(#grain-5)">
+    <rect width="1000" height="1000" fill="url(#bg)"/>
+
+    <!-- ghost leaves in the charcoal background -->
+    <g filter="url(#bigLeaf)" opacity=".55">
+      <path d="M60 940 C120 660 340 470 610 520 C760 550 900 690 940 930 Z" fill="#1c222a"/>
+      <path d="M-40 80 C170 10 420 40 530 210 C360 250 150 200 -40 80 Z" fill="#1a2027"/>
+      <path d="M610 -40 C760 60 880 220 900 420 C760 350 650 170 610 -40 Z" fill="#171c23"/>
+      <g fill="none" stroke="#2d3540" stroke-width="3" opacity=".7">
+        <path d="M120 900 C300 760 520 660 800 700"/>
+        <path d="M280 790 C300 700 280 640 240 590"/>
+        <path d="M430 720 C460 640 520 600 590 580"/>
+        <path d="M560 690 C640 720 720 760 780 820"/>
+        <path d="M660 -10 C710 90 760 200 770 320"/>
+      </g>
+    </g>
+
+    <!-- moon crescent behind the leaf -->
+    <circle cx="486" cy="430" r="274" fill="#8b949e" opacity=".5" filter="url(#soft)"/>
+    <circle cx="455" cy="405" r="248" fill="#bcc2c7" opacity=".55" filter="url(#soft)"/>
+
+    <!-- torn paper leaf / moon -->
+    <g filter="url(#shadow)">
+      <g filter="url(#leafTexture)">
+        <path d="M430 156
+                 C548 136 676 194 736 300
+                 C786 390 792 492 744 588
+                 C704 668 622 730 544 764
+                 C506 780 470 790 430 800
+                 C352 776 268 720 214 634
+                 C164 556 148 452 178 350
+                 C210 242 312 168 430 156 Z" fill="url(#leaf)"/>
+        <path d="M430 156
+                 C548 136 676 194 736 300
+                 C786 390 792 492 744 588
+                 C704 668 622 730 544 764
+                 C506 780 470 790 430 800
+                 C352 776 268 720 214 634
+                 C164 556 148 452 178 350
+                 C210 242 312 168 430 156 Z" fill="url(#leafShade)"/>
+      </g>
+      <!-- ink cracks and veins -->
+      <g fill="none" stroke="#10141a" stroke-linecap="round" opacity=".82">
+        <path d="M520 470 C470 520 420 640 404 774" stroke-width="5.5"/>
+        <path d="M520 470 C450 430 320 420 186 430" stroke-width="4"/>
+        <path d="M520 470 C560 390 620 300 680 238" stroke-width="4"/>
+        <path d="M520 470 C602 500 680 560 734 610" stroke-width="3.4"/>
+        <path d="M520 470 C470 380 430 280 430 172" stroke-width="3"/>
+      </g>
+      <g fill="none" stroke="#1a1f26" stroke-linecap="round" opacity=".55">
+        <path d="M470 564 C410 566 360 592 320 636" stroke-width="2.2"/>
+        <path d="M436 640 C500 620 560 632 610 668" stroke-width="2.2"/>
+        <path d="M440 700 C400 680 340 680 286 690" stroke-width="2"/>
+        <path d="M432 440 C360 360 340 310 336 258" stroke-width="2"/>
+        <path d="M560 390 C600 390 660 360 704 322" stroke-width="2"/>
+        <path d="M590 510 C620 580 650 610 696 640" stroke-width="2"/>
+      </g>
+      <ellipse cx="508" cy="462" rx="30" ry="24" fill="#10141a" opacity=".18" filter="url(#soft)"/>
+    </g>
+
+    <!-- small satellites -->
+    <g fill="#e7e4dc">
+      <circle cx="146" cy="196" r="3.2" opacity=".8"/>
+      <circle cx="850" cy="182" r="2.2" opacity=".55"/>
+      <circle cx="826" cy="786" r="2.8" opacity=".5"/>
+      <circle cx="132" cy="754" r="2" opacity=".45"/>
+      <circle cx="862" cy="424" r="1.9" opacity=".5"/>
+      <circle cx="236" cy="96" r="1.7" opacity=".5"/>
+    </g>
+    <g fill="none" stroke="#e9e5dc" opacity=".2">
+      <circle cx="500" cy="470" r="392" stroke-width="1"/>
+      <circle cx="500" cy="470" r="446" stroke-width=".8" stroke-dasharray="2 16"/>
+    </g>
+
+    <rect width="1000" height="1000" fill="url(#vignette)"/>
+  </g>
+
+  <g fill="#efece5" font-family="'Segoe UI', Arial, sans-serif" letter-spacing="7">
+    <text x="64" y="928" font-size="19" font-weight="600" opacity=".86">ELIAS VANE</text>
+    <text x="64" y="958" font-size="13" opacity=".5">PAPER MOONS</text>
+    <text x="936" y="932" font-size="13" opacity=".45" text-anchor="end">01</text>
+  </g>
+</svg>

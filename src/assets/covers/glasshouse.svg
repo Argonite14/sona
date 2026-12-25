@@ -1,0 +1,124 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">
+  <defs>
+    <linearGradient id="fog" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eef0ee"/>
+      <stop offset=".52" stop-color="#cdd4d5"/>
+      <stop offset="1" stop-color="#8e999f"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/>
+      <stop offset=".55" stop-color="#f6f4ee" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#f6f4ee" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b242c" stop-opacity=".7"/>
+      <stop offset=".45" stop-color="#5d6d78" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#141b21" stop-opacity=".82"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".55"/>
+      <stop offset=".5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#68747c" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#39434a" stop-opacity=".75"/>
+    </linearGradient>
+    <filter id="blur40"><feGaussianBlur stdDeviation="42"/></filter>
+    <filter id="blur14"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="blur3"><feGaussianBlur stdDeviation="2.4"/></filter>
+    <filter id="rough" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="3" seed="8" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <clipPath id="domeClip">
+      <path d="M150 846 L150 470 A350 350 0 0 1 850 470 L850 846 Z"/>
+    </clipPath>
+    
+  <filter id="grain-9" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="9" stitchTiles="stitch" result="n"/>
+    <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+    <feComponentTransfer in="g" result="g2">
+      <feFuncA type="linear" slope="0.2" intercept="0"/>
+    </feComponentTransfer>
+    <feBlend in="SourceGraphic" in2="g2" mode="overlay"/>
+  </filter>
+  </defs>
+
+  <g filter="url(#grain-9)">
+    <rect width="1000" height="1000" fill="url(#fog)"/>
+    <!-- soft sun / mist -->
+    <circle cx="690" cy="250" r="290" fill="url(#sun)"/>
+    <ellipse cx="250" cy="330" rx="320" ry="70" fill="#ffffff" opacity=".35" filter="url(#blur40)"/>
+    <ellipse cx="740" cy="600" rx="400" ry="110" fill="#eef0ee" opacity=".38" filter="url(#blur40)"/>
+    <ellipse cx="420" cy="870" rx="560" ry="110" fill="#58636b" opacity=".45" filter="url(#blur40)"/>
+
+    <!-- distant silhouette -->
+    <g opacity=".28" fill="#4e5a62" filter="url(#rough)">
+      <path d="M0 760 L90 700 L160 736 L260 660 L360 734 L480 690 L620 750 L720 704 L860 746 L1000 700 L1000 1000 L0 1000 Z"/>
+    </g>
+
+    <!-- glasshouse -->
+    <g>
+      <ellipse cx="500" cy="852" rx="390" ry="28" fill="#1b232a" opacity=".35" filter="url(#blur14)"/>
+      <path d="M150 846 L150 470 A350 350 0 0 1 850 470 L850 846 Z" fill="url(#glass)"/>
+      <g clip-path="url(#domeClip)">
+        <rect x="120" y="90" width="760" height="780" fill="#dfe6e7" opacity=".16"/>
+        <path d="M180 846 L420 130 L520 120 L330 846 Z" fill="url(#sheen)" opacity=".8"/>
+        <path d="M610 846 L700 150 L760 210 L700 846 Z" fill="url(#sheen)" opacity=".55"/>
+        <!-- reflection glints -->
+        <path d="M250 520 C360 350 620 300 780 470 C640 380 410 400 300 560 Z" fill="#ffffff" opacity=".25"/>
+        <!-- shadowed interior foliage -->
+        <g fill="#0d1419" opacity=".55" filter="url(#blur3)">
+          <path d="M220 846 C230 720 200 650 150 600 C220 620 270 680 280 740 C300 680 350 630 410 610 C360 680 340 760 350 846 Z"/>
+          <path d="M680 846 C690 730 730 660 820 610 C760 690 740 760 744 846 Z"/>
+          <path d="M470 846 C460 770 500 700 560 676 C520 730 520 800 540 846 Z"/>
+        </g>
+        <!-- structural ribs -->
+        <g fill="none" stroke="#10171d" stroke-linecap="round">
+          <!-- dome outer -->
+          <path d="M150 846 L150 470 A350 350 0 0 1 850 470 L850 846" stroke-width="12"/>
+          <!-- vertical ribs -->
+          <path d="M266 846 L266 470 A234 350 0 0 1 340 192" stroke-width="6" opacity=".86"/>
+          <path d="M734 846 L734 470 A234 350 0 0 1 660 192" stroke-width="6" opacity=".86"/>
+          <path d="M383 846 L383 170" stroke-width="5" opacity=".8"/>
+          <path d="M617 846 L617 170" stroke-width="5" opacity=".8"/>
+          <path d="M500 846 L500 120" stroke-width="5" opacity=".85"/>
+          <!-- horizontal arcs -->
+          <path d="M150 470 A350 350 0 0 0 850 470" stroke-width="7" opacity=".9"/>
+          <path d="M192 355 A350 300 0 0 1 808 355" stroke-width="5" opacity=".75"/>
+          <path d="M150 650 L850 650" stroke-width="5.5" opacity=".8"/>
+          <path d="M150 760 L850 760" stroke-width="4" opacity=".65"/>
+          <!-- finial -->
+          <path d="M500 356 L500 318" stroke-width="6" opacity=".8"/>
+          <circle cx="500" cy="306" r="12" fill="#10171d" stroke="none"/>
+          <!-- door -->
+          <path d="M410 846 L410 700 A90 90 0 0 1 590 700 L590 846" stroke-width="11" fill="#0c1217" fill-opacity=".45"/>
+          <path d="M500 700 L500 846" stroke-width="5" opacity=".85"/>
+          <path d="M410 758 L590 758" stroke-width="4" opacity=".8"/>
+        </g>
+        <!-- pane highlights -->
+        <g fill="#ffffff" opacity=".2">
+          <path d="M408 322 L470 300 L420 610 L392 610 Z"/>
+          <path d="M640 250 L676 290 L628 620 L606 620 Z"/>
+        </g>
+      </g>
+      <!-- base steps -->
+      <rect x="116" y="842" width="768" height="16" rx="4" fill="#1a2229" opacity=".9"/>
+      <rect x="86" y="858" width="828" height="14" rx="4" fill="#28323a" opacity=".85"/>
+      <rect x="52" y="872" width="896" height="14" rx="4" fill="#3d4952" opacity=".8"/>
+      <!-- ground -->
+      <rect x="0" y="884" width="1000" height="116" fill="url(#ground)"/>
+      <g opacity=".4" stroke="#e9edef" fill="none" stroke-width="2">
+        <path d="M0 902 C160 890 280 912 420 900"/>
+        <path d="M590 910 C720 896 860 914 1000 900"/>
+      </g>
+    </g>
+
+    <!-- caption -->
+    <g fill="#151c22" font-family="'Segoe UI', Arial, sans-serif" letter-spacing="7">
+      <text x="64" y="950" font-size="19" font-weight="700" opacity=".9">MIRA SOL</text>
+      <text x="936" y="950" font-size="13" opacity=".6" text-anchor="end">GLASSHOUSE</text>
+    </g>
+  </g>
+</svg>
