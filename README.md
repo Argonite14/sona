@@ -32,6 +32,8 @@ FLAC files. The PC-folder streaming bridge is only available when you run Sona l
   the mobile sheet: the current line stays bold and centred while the column eases smoothly from
   line to line. Tap a lyric to seek there, or scroll to browse. See
   [Synced lyrics](#synced-lyrics).
+- **Light and dark themes.** Sona follows your system appearance by default and includes a
+  dedicated Settings tab to choose Light, Dark, or System. Your choice is saved and remembered.
 - **Loved songs.** Tap the heart anywhere to collect songs in a dedicated Loved view.
 - **Search and library management.** Live search with type filters, library tabs for Albums,
   Songs and Artists, sorting, artist filtering, sample-track hiding/restoring, and dedupe on
@@ -169,7 +171,8 @@ are available, and other tracks show the unreachable message.
 - **When storage is full.** If the browser refuses to persist a file, Sona still adds it for the
   current session and tells you it could not be saved for next time. Data stays on-device.
 - **Preferences** are kept in `localStorage`: `sona:favorites`, `sona:hidden-demos`,
-  `sona:recent` and `sona:player` (queue, current track, position, volume, shuffle/repeat).
+  `sona:recent`, `sona:player` (queue, current track, position, volume, shuffle/repeat) and
+  `sona:theme` (light / dark / system).
 - Imported songs are merged into albums by album artist, album title and year. Sample tracks
   can be hidden from menus and restored from the Library notice.
 
@@ -185,6 +188,17 @@ are available, and other tracks show the unreachable message.
 Shortcuts are ignored while typing or when a button, link, slider, tab, menu or dialog has focus,
 so they never fight the focused control.
 
+## Appearance
+
+Sona follows your operating system’s appearance by default (light or dark). Open the Settings tab
+in the sidebar or bottom navigation to choose:
+
+- **System** — follows your OS light/dark setting (default).
+- **Light** — always light.
+- **Dark** — always dark.
+
+Your choice is saved in `localStorage` and remembered across sessions.
+
 ## Routes
 
 Hash-based routing works on any static host without rewrite rules:
@@ -193,6 +207,7 @@ Hash-based routing works on any static host without rewrite rules:
 - `#/search?q=…` — search
 - `#/library` — albums / songs / artists
 - `#/loved` — loved songs
+- `#/settings` — appearance and preferences
 - `#/album/:id` — album detail
 
 Unknown hashes fall back to Home; unknown album ids show an “Album not found” state.
@@ -214,8 +229,9 @@ src/
   hooks/           useLyrics (lazy lyrics loader, session cache, retry)
   lib/             IndexedDB, metadata parsing, file traversal, storage, waveform,
                    LRC parser/timing, folder-library client
-  views/           Home, Search, Library, Loved, Album
+  views/           Home, Search, Library, Loved, Album, Settings
   App.tsx          shell, hash router, drag/drop, shortcuts, imports
+  hooks/           useLyrics (lazy lyrics loader, session cache, retry), useTheme (light/dark/system)
   styles.css       design tokens and all responsive layout
 vite.config.ts     Vite + PWA manifest and Workbox configuration
 ```

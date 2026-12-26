@@ -28,6 +28,24 @@
   color-scheme: light;
 }
 
+[data-theme='dark'] {
+  --bg: #0f1117;
+  --panel: #171a22;
+  --panel-soft: #1d212a;
+  --panel-softer: #232834;
+  --ink: #e8eaef;
+  --ink-2: #d6d8de;
+  --text: #c9ccd4;
+  --muted: #9aa1ae;
+  --muted-strong: #7a8291;
+  --line: rgba(232, 234, 239, 0.08);
+  --line-strong: rgba(232, 234, 239, 0.13);
+  --accent: #ff5f72;
+  --focus: #5b8ff9;
+  --panel-shadow: 0 24px 60px -38px rgba(0, 0, 0, 0.55), 0 2px 8px -4px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
 *,
 *::before,
 *::after {
@@ -223,6 +241,8 @@ p {
   padding: 16px;
   overflow: hidden;
   background:
+    radial-gradient(560px 440px at 0% 8%, rgba(122, 164, 255, 0.34), transparent 68%),
+    radial-gradient(520px 480px at 14% 96%, rgba(255, 174, 150, 0.3), transparent 70%),
     radial-gradient(1100px 600px at 6% -10%, rgba(255, 255, 255, 0.9), transparent 62%),
     radial-gradient(900px 620px at 100% 110%, rgba(203, 214, 232, 0.55), transparent 62%),
     var(--bg);
@@ -265,10 +285,19 @@ p {
 }
 
 .sidebar {
+  position: relative;
   display: flex;
   flex-direction: column;
   padding: 24px 16px 18px;
   overflow-y: auto;
+  /* Frosted glass panel: the soft colour blobs in the app background glow through. */
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.68), rgba(255, 255, 255, 0.4));
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    var(--panel-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(26px) saturate(1.6);
+  -webkit-backdrop-filter: blur(26px) saturate(1.6);
 }
 
 .main-panel {
@@ -335,13 +364,58 @@ p {
 }
 
 .side-nav {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: 4px;
   margin-bottom: 22px;
+  padding: 6px;
+  border-radius: 21px;
+  /* Glass capsule around the tabs. */
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0.34));
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(23, 27, 35, 0.04),
+    0 16px 32px -26px rgba(19, 28, 46, 0.4);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+}
+
+/* Shared sliding pill for the desktop sidebar and the mobile tab bar. */
+.side-nav__glider,
+.mobile-nav__glider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(180deg, #242b38, #171b23);
+  box-shadow:
+    0 14px 24px -16px rgba(15, 20, 30, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  will-change: transform;
+  transition:
+    transform 0.48s cubic-bezier(0.32, 0.72, 0, 1),
+    width 0.48s cubic-bezier(0.32, 0.72, 0, 1),
+    height 0.48s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.24s ease;
+}
+
+.side-nav.is-ready .side-nav__glider,
+.mobile-nav.is-ready .mobile-nav__glider {
+  opacity: 1;
+}
+
+.side-nav__glider {
+  border-radius: 15px;
 }
 
 .side-nav__item {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -355,18 +429,18 @@ p {
   font-size: 14px;
   font-weight: 650;
   text-align: left;
-  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  transition: background 0.2s ease, color 0.24s ease;
 }
 
 .side-nav__item:hover {
-  background: #f3f5f8;
+  background: rgba(23, 27, 35, 0.045);
   color: var(--ink);
 }
 
-.side-nav__item.is-active {
-  background: var(--ink);
+.side-nav__item.is-active,
+.side-nav__item.is-active:hover {
+  background: transparent;
   color: #fff;
-  box-shadow: 0 14px 24px -16px rgba(15, 20, 30, 0.65);
 }
 
 .side-nav__label {
@@ -3429,6 +3503,8 @@ p {
 }
 
 .mobile-nav__inner {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: space-around;
@@ -3439,7 +3515,21 @@ p {
   padding: 0 12px;
 }
 
+.mobile-nav__glider {
+  border-radius: 12px;
+  box-shadow:
+    0 10px 18px -12px rgba(15, 20, 30, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition:
+    transform 0.46s cubic-bezier(0.32, 0.72, 0, 1),
+    width 0.46s cubic-bezier(0.32, 0.72, 0, 1),
+    height 0.46s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.24s ease;
+}
+
 .mobile-nav__item {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -3450,8 +3540,8 @@ p {
   padding: 5px 0 3px;
   border: none;
   background: none;
-  color: #98a1b0;
-  transition: color 0.18s ease;
+  color: #8c95a6;
+  transition: color 0.24s ease;
 }
 
 .mobile-nav__icon {
@@ -3460,7 +3550,8 @@ p {
   width: 46px;
   height: 32px;
   border-radius: 12px;
-  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  background: transparent;
+  transition: color 0.24s ease, transform 0.2s ease;
 }
 
 .mobile-nav__item:active .mobile-nav__icon {
@@ -3472,9 +3563,7 @@ p {
 }
 
 .mobile-nav__item.is-active .mobile-nav__icon {
-  background: var(--ink);
   color: #fff;
-  box-shadow: 0 10px 18px -12px rgba(15, 20, 30, 0.65);
 }
 
 .mobile-nav__label {
@@ -4581,10 +4670,15 @@ p {
     z-index: 90;
     display: block;
     padding-bottom: env(safe-area-inset-bottom);
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border-top: 1px solid rgba(23, 27, 35, 0.065);
+    /* Frosted glass bar: scrolling artwork and covers blur through it. */
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(248, 250, 253, 0.5));
+    backdrop-filter: blur(28px) saturate(1.8);
+    -webkit-backdrop-filter: blur(28px) saturate(1.8);
+    border-top: 1px solid rgba(255, 255, 255, 0.78);
+    box-shadow:
+      0 -1px 0 rgba(23, 27, 35, 0.06),
+      0 -18px 40px -30px rgba(19, 28, 46, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
   }
 
   .toast-viewport {
@@ -5295,5 +5389,52 @@ p {
   .eq i:nth-child(2),
   .eq i:nth-child(4) {
     transform: scaleY(0.95);
+  }
+}
+
+/* Dark theme overrides for component colors that are hardcoded in light mode. */
+[data-theme='dark'] {
+  .side-nav__item {
+    color: #9aa1ae;
+  }
+  .side-nav__item:hover {
+    background: rgba(232, 234, 239, 0.06);
+    color: var(--ink-2);
+  }
+  .side-nav__badge {
+    background: rgba(232, 234, 239, 0.1);
+    color: #9aa1ae;
+  }
+  .side-nav__item.is-active .side-nav__badge {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .mobile-topbar__folder {
+    background: rgba(232, 234, 239, 0.08);
+  }
+
+  .mobile-nav__item {
+    color: #7a8291;
+  }
+  .mobile-nav__item.is-active {
+    color: var(--ink-2);
+  }
+
+  /* Now Playing rail / sheet text already use CSS variables; keep the quality chip readable. */
+  .np__quality {
+    color: #9aa1ae;
+  }
+
+  /* Lyrics panel: upcoming lines should stay subtle but legible on dark. */
+  .lyrics__line.is-upcoming {
+    color: #9aa1ae;
+  }
+  .lyrics__line.is-past {
+    color: #5f6879;
+  }
+
+  /* Toasts and empty states remain on --panel / --ink variables; ensure the skeleton shimmer stays visible. */
+  .lyrics__skeleton-line {
+    background: rgba(232, 234, 239, 0.06);
   }
 }

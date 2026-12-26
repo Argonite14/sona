@@ -1,4 +1,6 @@
-import { Heart, House, LibraryBig, Search, type LucideIcon } from 'lucide-react';
+import { useRef } from 'react';
+import { Heart, House, LibraryBig, Search, Settings, type LucideIcon } from 'lucide-react';
+import { useGlidingIndicator } from '../hooks/useGlidingIndicator';
 import type { MainTab } from '../types';
 
 interface MobileNavProps {
@@ -11,13 +13,22 @@ const TABS: { tab: MainTab; label: string; icon: LucideIcon }[] = [
   { tab: 'search', label: 'Search', icon: Search },
   { tab: 'library', label: 'Library', icon: LibraryBig },
   { tab: 'loved', label: 'Loved', icon: Heart },
+  { tab: 'settings', label: 'Settings', icon: Settings },
 ];
 
 /** Mobile tab bar. The active tab gets the dark rounded icon tile from the reference. */
 export function MobileNav({ activeTab, onSelect }: MobileNavProps) {
+  const innerRef = useRef<HTMLDivElement>(null);
+  const { gliderStyle, ready } = useGlidingIndicator(
+    innerRef,
+    '.mobile-nav__item.is-active .mobile-nav__icon',
+    activeTab,
+  );
+
   return (
-    <nav className="mobile-nav" aria-label="Main navigation">
-      <div className="mobile-nav__inner">
+    <nav className={`mobile-nav ${ready ? 'is-ready' : ''}`} aria-label="Main navigation">
+      <div ref={innerRef} className="mobile-nav__inner">
+        <span className="mobile-nav__glider" aria-hidden="true" style={gliderStyle} />
         {TABS.map(({ tab, label, icon: Icon }) => {
           const active = activeTab === tab;
           return (

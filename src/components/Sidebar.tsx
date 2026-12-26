@@ -6,9 +6,12 @@ import {
   House,
   LibraryBig,
   Search,
+  Settings,
   type LucideIcon,
 } from 'lucide-react';
+import { useRef } from 'react';
 import { useLibrary } from '../context/LibraryContext';
+import { useGlidingIndicator } from '../hooks/useGlidingIndicator';
 import { CoverArt } from './CoverArt';
 import type { MainTab, Route } from '../types';
 
@@ -33,6 +36,7 @@ const NAV_ITEMS: NavItem[] = [
   { tab: 'search', label: 'Search', icon: Search, path: '/search' },
   { tab: 'library', label: 'Library', icon: LibraryBig, path: '/library' },
   { tab: 'loved', label: 'Loved', icon: Heart, path: '/loved' },
+  { tab: 'settings', label: 'Settings', icon: Settings, path: '/settings' },
 ];
 
 export function Sidebar({
@@ -48,6 +52,8 @@ export function Sidebar({
   const lovedCount = tracks.reduce((count, track) => (favoriteSet.has(track.id) ? count + 1 : count), 0);
   const activeTab: MainTab = route.name === 'album' ? 'library' : route.name;
   const base = import.meta.env.BASE_URL || '/';
+  const navRef = useRef<HTMLElement>(null);
+  const { gliderStyle, ready } = useGlidingIndicator(navRef, '.side-nav__item.is-active', activeTab);
 
   return (
     <aside className="sidebar" aria-label="Sona">
@@ -58,7 +64,8 @@ export function Sidebar({
         </span>
       </button>
 
-      <nav className="side-nav" aria-label="Main navigation">
+      <nav ref={navRef} className={`side-nav ${ready ? 'is-ready' : ''}`} aria-label="Main navigation">
+        <span className="side-nav__glider" aria-hidden="true" style={gliderStyle} />
         {NAV_ITEMS.map(({ tab, label, icon: Icon, path }) => {
           const active = activeTab === tab;
           return (

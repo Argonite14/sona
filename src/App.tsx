@@ -20,12 +20,14 @@ import { ToastProvider } from './context/ToastContext';
 import { TrackMenuProvider } from './context/TrackMenuContext';
 import { collectFilesFromDataTransfer } from './lib/files';
 import { AUDIO_INPUT_ACCEPT } from './lib/metadata';
+import { useTheme } from './hooks/useTheme';
 import type { MainTab, Route } from './types';
 import { AlbumView } from './views/AlbumView';
 import { HomeView } from './views/HomeView';
 import { LibraryView } from './views/LibraryView';
 import { LovedView } from './views/LovedView';
 import { SearchView } from './views/SearchView';
+import { SettingsView } from './views/SettingsView';
 
 function safeDecode(value: string): string {
   try {
@@ -51,6 +53,7 @@ function parseRoute(): Route {
   }
   if (first === 'library') return { name: 'library' };
   if (first === 'loved') return { name: 'loved' };
+  if (first === 'settings') return { name: 'settings' };
   return { name: 'home' };
 }
 
@@ -79,6 +82,7 @@ function AppShell() {
   const { addFiles, albums } = useLibrary();
   const player = usePlayer();
   const { togglePlay, seekBy, toggleMute, flacSupported } = player;
+  const { theme, setTheme, resolved } = useTheme();
 
   const [route, setRoute] = useState<Route>(() => parseRoute());
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -286,6 +290,8 @@ function AppShell() {
     );
   } else if (route.name === 'loved') {
     view = <LovedView onNavigate={navigate} onOpenAlbum={openAlbum} />;
+  } else if (route.name === 'settings') {
+    view = <SettingsView theme={theme} setTheme={setTheme} resolved={resolved} />;
   } else if (route.name === 'album') {
     view = <AlbumView key={route.albumId} albumId={route.albumId} onNavigate={navigate} />;
   }

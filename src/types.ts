@@ -50,7 +50,8 @@ export interface Artist {
 
 export type RepeatMode = 'off' | 'all' | 'one';
 
-export type MainTab = 'home' | 'search' | 'library' | 'loved';
+export type MainTab = 'home' | 'search' | 'library' | 'loved' | 'settings';
+export type Theme = 'light' | 'dark' | 'system';
 
 export type Route =
   | { name: MainTab; q?: string }
