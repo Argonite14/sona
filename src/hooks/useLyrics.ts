@@ -1,4 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  lookupLrclib,
+  lyricsCacheKey,
+  type LyricsLookupInput,
+  type LyricsPayload,
+} from '../lib/lrclib';
 import { DEMO_LYRICS, lyricsFromPayload, parseLrc, type LyricsLookup } from '../lib/lyrics';
 import type { Track } from '../types';
 
@@ -7,15 +13,83 @@ import type { Track } from '../types';
  *   1. Built-in synced lyrics for the sample songs.
  *   2. Lyrics embedded in an imported audio file.
  *   3. `/api/local-library/lyrics/:id` for folder tracks (sidecar .lrc → embedded tag → LRCLIB).
- *   4. `/api/lyrics` (LRCLIB) for anything else.
+ *   4. `/api/lyrics` (LRCLIB via the local bridge) for imported and sample tracks.
+ *   5. A direct LRCLIB lookup from the browser when the local bridge isn't there (GitHub Pages
+ *      and other static hosts) or when the bridge couldn't reach LRCLIB.
  *
- * Results are cached in memory for the session; offline failures are not cached so Retry works.
+ * Results are cached in memory for the session (and direct LRCLIB answers in localStorage);
+ * offline failures are not cached so Retry works.
  */
 
 export type LyricsState = { status: 'idle' } | { status: 'loading' } | LyricsLookup;
 
 const cache = new Map<string, LyricsLookup>();
 const inflight = new Map<string, Promise<LyricsLookup>>();
+
+// Direct (browser-side) LRCLIB answers are remembered across visits; the local bridge
+// keeps its own disk cache, so only the browser fallback uses this store.
+const BROWSER_CACHE_KEY = 'sona:lyrics';
+const BROWSER_CACHE_LIMIT = 200;
+const NOT_FOUND_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface BrowserCacheEntry {
+  fetchedAt: number;
+  payload: LyricsPayload;
+}
+
+type BrowserCache = Record<string, BrowserCacheEntry>;
+
+function readBrowserCache(): BrowserCache {
+  try {
+    const raw = localStorage.getItem(BROWSER_CACHE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return parsed as BrowserCache;
+  } catch {
+    return {};
+  }
+}
+
+function readBrowserCacheEntry(key: string): LyricsLookup | null {
+  const entry = readBrowserCache()[key];
+  if (!entry || typeof entry !== 'object' || !entry.payload) return null;
+  // Never trust a stale miss or an offline result from an earlier visit.
+  if (entry.payload.source === 'none') {
+    if (entry.payload.reason !== 'not-found') return null;
+    if (!(typeof entry.fetchedAt === 'number') || Date.now() - entry.fetchedAt > NOT_FOUND_TTL_MS) return null;
+  }
+  const result = lyricsFromPayload(entry.payload);
+  return result.status === 'unavailable' && result.reason === 'offline' ? null : result;
+}
+
+function writeBrowserCache(key: string, payload: LyricsPayload): void {
+  try {
+    const store = readBrowserCache();
+    store[key] = { fetchedAt: Date.now(), payload };
+    const keys = Object.keys(store);
+    if (keys.length > BROWSER_CACHE_LIMIT) {
+      keys.sort((a, b) => (store[a]?.fetchedAt ?? 0) - (store[b]?.fetchedAt ?? 0));
+      for (const old of keys.slice(0, keys.length - BROWSER_CACHE_LIMIT)) delete store[old];
+    }
+    localStorage.setItem(BROWSER_CACHE_KEY, JSON.stringify(store));
+  } catch {
+    /* storage full or unavailable — the in-memory cache still works */
+  }
+}
+
+async function lookupInBrowser(input: LyricsLookupInput): Promise<LyricsLookup> {
+  const key = lyricsCacheKey(input);
+  const cached = readBrowserCacheEntry(key);
+  if (cached) return cached;
+
+  const payload = await lookupLrclib(input, { userAgent: false });
+  // Only keep conclusive answers so a throttled or unreachable lookup can be retried.
+  if (payload.source !== 'none' || payload.reason !== 'offline') {
+    writeBrowserCache(key, payload);
+  }
+  return lyricsFromPayload(payload);
+}
 
 function apiBase(): string {
   return (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
@@ -57,22 +131,33 @@ async function lookupTrackLyrics(track: Track): Promise<LyricsLookup> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 20000);
   try {
+    let local: LyricsLookup | null = null;
     if (track.source === 'folder') {
       const entryId = track.id.startsWith('folder:') ? track.id.slice('folder:'.length) : track.id;
       const data = await fetchJson(
         `${base}/api/local-library/lyrics/${encodeURIComponent(entryId)}`,
         controller.signal,
       );
-      if (data === null) return { status: 'unavailable', reason: 'offline' };
-      return lyricsFromPayload(data);
+      if (data !== null) local = lyricsFromPayload(data);
+    } else {
+      const params = new URLSearchParams({ title: track.title, artist: track.artist });
+      if (track.album) params.set('album', track.album);
+      if (track.duration > 0) params.set('duration', String(Math.round(track.duration)));
+      const data = await fetchJson(`${base}/api/lyrics?${params.toString()}`, controller.signal);
+      if (data !== null) local = lyricsFromPayload(data);
     }
 
-    const params = new URLSearchParams({ title: track.title, artist: track.artist });
-    if (track.album) params.set('album', track.album);
-    if (track.duration > 0) params.set('duration', String(Math.round(track.duration)));
-    const data = await fetchJson(`${base}/api/lyrics?${params.toString()}`, controller.signal);
-    if (data === null) return { status: 'unavailable', reason: 'offline' };
-    return lyricsFromPayload(data);
+    // The local bridge gave a definitive answer (lyrics, instrumental, or a real miss).
+    if (local && !(local.status === 'unavailable' && local.reason === 'offline')) return local;
+
+    // No bridge (static hosting) or the bridge couldn't reach LRCLIB: ask LRCLIB straight
+    // from the browser. It is a separate network client, so it often succeeds anyway.
+    return await lookupInBrowser({
+      title: track.title,
+      artist: track.artist,
+      album: track.album,
+      duration: track.duration,
+    });
   } finally {
     window.clearTimeout(timer);
   }

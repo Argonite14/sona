@@ -146,17 +146,31 @@ Where lyrics come from, in order:
 3. **Lyrics embedded in the file.** Synced lyric tags are converted to timed lines; plain embedded
    lyrics show as unsynced text. Imported files keep their embedded lyrics in IndexedDB alongside
    the audio.
-4. **LRCLIB lookup.** Everything else on the local bridge is looked up on
-   [LRCLIB](https://lrclib.net) by title, artist, album and duration. Edition suffixes such as
-   “(Remastered 2011)” are stripped for searching, and candidates are scored by title/artist
-   similarity, duration closeness and whether they are line-synced. Results — including
-   “not found” — are cached in `scripts/.cache/sona-lyrics` (gitignored), so repeat plays are
-   instant. Network failures are never cached, so **Try again** works once you are back online.
+4. **LRCLIB lookup.** Everything else is looked up on [LRCLIB](https://lrclib.net) by title,
+   artist, album and duration. Edition suffixes such as “(Remastered 2011)” are stripped for
+   searching, and candidates are scored by title/artist similarity, duration closeness and whether
+   they are line-synced. A candidate must share the artist (not just the title), so a different
+   song with the same name is never substituted.
+
+How the LRCLIB lookup stays reliable (shared by the PC bridge and the browser in
+`src/lib/lrclib.ts`):
+
+- **One request at a time.** LRCLIB throttles bursts with HTTP 429, so every request goes through
+  a serial queue with a short gap. Exact `/get` lookups are tried first, which keeps most songs
+  to a single request; search fallbacks only run when needed.
+- **Throttling is never mistaken for “no lyrics”.** 429s, server errors and dropped connections
+  are retried with backoff and then reported as “out of reach” (with **Try again**), never cached
+  as “not found”.
+- **Where results are cached.** The PC bridge caches hits and real misses in
+  `scripts/.cache/sona-lyrics` (gitignored). When the browser talks to LRCLIB directly, answers
+  are kept in `localStorage` (`sona:lyrics`) for the same reason. Offline results are never
+  cached.
 
 About 37 of the 329 FLACs in `E:\music\Hi-lossless` already carry synced lyrics in their tags, so
-those play back with no network at all. Online lookups use the PC bridge (`npm run dev` /
-`npm run preview`); on a static host only the sample lyrics and lyrics embedded in imported files
-are available, and other tracks show the unreachable message.
+those play back with no network at all. On `npm run dev` / `npm run preview` the PC bridge handles
+lookups; on a static host (including GitHub Pages) the browser falls back to querying LRCLIB
+directly, so imported songs and demo-adjacent tracks still get lyrics there too. Only the PC-only
+extras — folder sidecar `.lrc` files and folder lyrics embedded in files — need the bridge.
 
 ## Importing and storage
 
@@ -244,7 +258,7 @@ src/
   hooks/           useLyrics (lazy lyrics loader, session cache, retry), useTheme,
                    useGlidingIndicator (animated active-tab glider)
   lib/             IndexedDB, metadata parsing, file traversal, storage, waveform,
-                   LRC parser/timing, folder-library client, theme helpers
+                   LRC parser/timing, LRCLIB client, folder-library client, theme helpers
   views/           Home, Search, Library, Loved, Album, Settings (appearance)
   App.tsx          shell, hash router, drag/drop, shortcuts, imports
   styles.css       semantic design tokens (light + dark) and all responsive layout
@@ -276,8 +290,10 @@ Pages must be set to deploy from **GitHub Actions** — the workflow does the re
 
 Because Pages only serves static files, `/sona/api/local-library` is absent there: the hosted app
 behaves like any other static deployment, using the bundled samples plus files you import in the
-browser. Lyrics for the demo tracks are built in; local-folder lyrics and LRCLIB lookups require
-running locally on the PC.
+browser. Built-in lyrics cover the demo tracks, embedded tags cover imported files that carry
+them, and everything else is looked up on LRCLIB straight from the browser. Reading the PC music
+folder (with its `.lrc` sidecars) over the local bridge still requires `npm run dev` or
+`npm run preview`.
 
 ### Other static hosts
 
