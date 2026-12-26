@@ -142,6 +142,8 @@ function AppShell() {
       title = 'Library — Sona';
     } else if (route.name === 'loved') {
       title = 'Loved — Sona';
+    } else if (route.name === 'settings') {
+      title = 'Settings — Sona';
     }
     document.title = title;
   }, [albums, route]);

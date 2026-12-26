@@ -1,59 +1,62 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import type { ResolvedTheme, Theme } from '../types';
+import {
+  applyTheme,
+  getStoredTheme,
+  getSystemTheme,
+  isTheme,
+  resolveTheme,
+  storeTheme,
+  SYSTEM_THEME_QUERY,
+  THEME_STORAGE_KEY,
+} from '../lib/theme';
 
-export type Theme = 'light' | 'dark' | 'system';
-
-const STORAGE_KEY = 'sona:theme';
-const SYSTEM_QUERY = '(prefers-color-scheme: dark)';
+export interface ThemeState {
+  /** The saved preference: light, dark or system. */
+  theme: Theme;
+  /** The appearance currently on screen after resolving 'system'. */
+  resolved: ResolvedTheme;
+  setTheme: (theme: Theme) => void;
+}
 
 /**
- * Reads the persisted theme (default 'system'), resolves it against the OS
- * preference, and applies a `data-theme="light" | data-theme="dark"` attribute
- * to `<html>` so the CSS variables switch accordingly.
+ * Theme preference + OS appearance in one place. The very first paint is
+ * handled by the inline script in index.html; this hook takes over on mount,
+ * follows live OS changes and keeps tabs in sync through localStorage.
  */
-export function useTheme(): { theme: Theme; setTheme: (theme: Theme) => void; resolved: 'light' | 'dark' } {
-  const [theme, setTheme] = useState<Theme>('system');
-  const [resolved, setResolved] = useState<'light' | 'dark'>('light');
-  const mediaRef = useRef<MediaQueryList | null>(null);
+export function useTheme(): ThemeState {
+  const [theme, setThemeState] = useState<Theme>(() => getStoredTheme());
+  const [system, setSystem] = useState<ResolvedTheme>(() => getSystemTheme());
+  const resolved = resolveTheme(theme, system);
 
+  // Follow the OS setting live while Sona is open.
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored === 'light' || stored === 'dark' || stored === 'system') {
-        setTheme(stored);
-      }
-    } catch {
-      // localStorage unavailable; keep default.
-    }
+    const media = window.matchMedia(SYSTEM_THEME_QUERY);
+    const onChange = (event: MediaQueryListEvent) => setSystem(event.matches ? 'dark' : 'light');
+    setSystem(media.matches ? 'dark' : 'light');
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
   }, []);
 
+  // Mirror changes saved in another tab or window.
   useEffect(() => {
-    const media = window.matchMedia(SYSTEM_QUERY);
-    mediaRef.current = media;
-
-    const resolve = () => {
-      const effective = theme === 'system' ? media.matches ? 'dark' : 'light' : theme;
-      setResolved(effective);
-      try {
-        document.documentElement.setAttribute('data-theme', effective);
-        document.documentElement.style.colorScheme = effective;
-      } catch {
-        // SSR / non-DOM environments.
-      }
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== THEME_STORAGE_KEY) return;
+      setThemeState(isTheme(event.newValue) ? event.newValue : 'system');
     };
-
-    resolve();
-    media.addEventListener('change', resolve);
-    return () => media.removeEventListener('change', resolve);
-  }, [theme]);
-
-  const setThemeValue = useCallback((next: Theme) => {
-    setTheme(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Ignore quota/private-mode errors.
-    }
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  return { theme, setTheme: setThemeValue, resolved };
+  // Apply before paint so switching feels instant and never flashes the old theme.
+  useLayoutEffect(() => {
+    applyTheme(resolved);
+  }, [resolved]);
+
+  const setTheme = useCallback((next: Theme) => {
+    setThemeState(next);
+    storeTheme(next);
+  }, []);
+
+  return { theme, setTheme, resolved };
 }

@@ -197,7 +197,22 @@ in the sidebar or bottom navigation to choose:
 - **Light** — always light.
 - **Dark** — always dark.
 
-Your choice is saved in `localStorage` and remembered across sessions.
+Each option shows a miniature preview of the app, and the active choice is marked with a check.
+Your choice is saved in `localStorage` (`sona:theme`) and remembered across sessions.
+
+How it works:
+
+- Both themes are driven by the same semantic design tokens in `src/styles.css`. Components never
+  hardcode palette colours, so light and dark stay consistent; artwork-led surfaces (hero, Loved
+  banner, lossless card, mini-player, toasts, lyrics over artwork) intentionally keep a dark
+  treatment in both themes.
+- A tiny inline script in `index.html` applies the resolved theme before first paint, so the boot
+  splash and page never flash the wrong background. It also keeps the browser `theme-color` meta
+  and `color-scheme` in sync.
+- With **System** selected, Sona reacts live when the OS switches appearance. Changes made in one
+  tab are picked up by other open tabs.
+- Theme logic lives in `src/lib/theme.ts` (storage, resolution, DOM application) and is exposed to
+  React through `useTheme()` in `src/hooks/useTheme.ts`.
 
 ## Routes
 
@@ -226,13 +241,14 @@ src/
   components/      player UI: rail, sheet, lyrics panel, mini-player, rows, menus, toasts…
   context/         Library, Player, Toast and TrackMenu providers
   data/            bundled demo album definitions, track durations, demo lyrics (.lrc)
-  hooks/           useLyrics (lazy lyrics loader, session cache, retry)
+  hooks/           useLyrics (lazy lyrics loader, session cache, retry), useTheme,
+                   useGlidingIndicator (animated active-tab glider)
   lib/             IndexedDB, metadata parsing, file traversal, storage, waveform,
-                   LRC parser/timing, folder-library client
-  views/           Home, Search, Library, Loved, Album, Settings
+                   LRC parser/timing, folder-library client, theme helpers
+  views/           Home, Search, Library, Loved, Album, Settings (appearance)
   App.tsx          shell, hash router, drag/drop, shortcuts, imports
-  hooks/           useLyrics (lazy lyrics loader, session cache, retry), useTheme (light/dark/system)
-  styles.css       design tokens and all responsive layout
+  styles.css       semantic design tokens (light + dark) and all responsive layout
+index.html         pre-paint theme bootstrap, meta tags, static boot splash
 vite.config.ts     Vite + PWA manifest and Workbox configuration
 ```
 

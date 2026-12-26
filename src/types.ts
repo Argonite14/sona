@@ -52,6 +52,7 @@ export type RepeatMode = 'off' | 'all' | 'one';
 
 export type MainTab = 'home' | 'search' | 'library' | 'loved' | 'settings';
 export type Theme = 'light' | 'dark' | 'system';
+export type ResolvedTheme = 'light' | 'dark';
 
 export type Route =
   | { name: MainTab; q?: string }
