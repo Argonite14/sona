@@ -201,6 +201,14 @@ function toAbsoluteUrl(url: string): string {
   }
 }
 
+/**
+ * Delays (ms) before each attempt to resume playback after the platform paused
+ * the audio element on its own. The first entry is the initial delay after the
+ * pause, later entries are the backoff after a failed attempt. After the last
+ * attempt we wait for the app to return to the foreground and try again.
+ */
+const AUTO_RESUME_DELAYS = [600, 1500, 3000, 6000, 12000, 20000];
+
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const { tracks, tracksById, loading: libraryLoading, updateTrackDuration } = useLibrary();
   const { showToast } = useToast();
@@ -233,6 +241,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     seek: (time: number) => void;
   }>({ play: () => {}, pause: () => {}, next: () => {}, previous: () => {}, seek: () => {} });
   const advanceRef = useRef<(auto: boolean, direction: 1 | -1) => void>(() => {});
+  // Set when the platform pauses the element on its own (audio focus change,
+  // phone call, notification, OEM background limits) while we still intend
+  // to play. Cleared as soon as playback actually resumes.
+  const externalPauseRef = useRef(false);
+  const resumeAttemptsRef = useRef(0);
+  const resumeTimerRef = useRef<number | null>(null);
+  const attemptResumeRef = useRef<() => void>(() => {});
 
   const currentTrack = state.currentId ? tracksById.get(state.currentId) ?? null : null;
 
@@ -271,6 +286,64 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       });
     }
   }, [audio, showToast]);
+
+  // Auto-resume support: when the phone pauses playback behind our back, keep
+  // asking the element to play again with a short backoff. On Android this
+  // recovers from transient audio-focus interruptions (notifications, calls)
+  // without the listener having to unlock the phone and open the app. User
+  // pauses go through our own controls (UI or Media Session), which set
+  // isPlaying to false before the element pauses, so they never reach here.
+  const clearResumeRetry = useCallback(() => {
+    if (resumeTimerRef.current !== null) {
+      window.clearTimeout(resumeTimerRef.current);
+      resumeTimerRef.current = null;
+    }
+  }, []);
+
+  const attemptAutoResume = useCallback(() => {
+    clearResumeRetry();
+    if (!externalPauseRef.current) return;
+    const current = stateRef.current;
+    if (!current.currentId || audio.ended || audio.error) return;
+    const promise = audio.play();
+    if (!promise) return;
+    promise
+      .then(() => {
+        externalPauseRef.current = false;
+        resumeAttemptsRef.current = 0;
+        clearResumeRetry();
+      })
+      .catch((error: unknown) => {
+        const err = error as DOMException | undefined;
+        if (err?.name === 'AbortError') return;
+        if (resumeAttemptsRef.current + 1 >= AUTO_RESUME_DELAYS.length) {
+          resumeAttemptsRef.current = AUTO_RESUME_DELAYS.length;
+          return;
+        }
+        resumeAttemptsRef.current += 1;
+        resumeTimerRef.current = window.setTimeout(
+          () => attemptResumeRef.current(),
+          AUTO_RESUME_DELAYS[resumeAttemptsRef.current],
+        );
+      });
+  }, [audio, clearResumeRetry]);
+  attemptResumeRef.current = attemptAutoResume;
+
+  const startAutoResume = useCallback(
+    (immediate: boolean) => {
+      resumeAttemptsRef.current = 0;
+      clearResumeRetry();
+      if (immediate) {
+        attemptResumeRef.current();
+      } else {
+        resumeTimerRef.current = window.setTimeout(
+          () => attemptResumeRef.current(),
+          AUTO_RESUME_DELAYS[0],
+        );
+      }
+    },
+    [clearResumeRetry],
+  );
 
   // Keep the audio element mounted in the document. Mobile browsers (iOS
   // Safari in particular) keep attached media elements alive more reliably
@@ -318,6 +391,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const track = state.currentId ? tracksById.get(state.currentId) : undefined;
     if (!track) {
+      externalPauseRef.current = false;
+      clearResumeRetry();
       if (loadedSrcRef.current !== null || audio.getAttribute('src')) {
         audio.pause();
         loadedSrcRef.current = null;
@@ -334,7 +409,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       dispatch({ type: 'SET_TIME', value: 0 });
       dispatch({ type: 'SET_BUFFERED', value: 0 });
     }
-  }, [audio, state.currentId, tracksById]);
+  }, [audio, clearResumeRetry, state.currentId, tracksById]);
 
   // Start / pause playback in response to play intent.
   useEffect(() => {
@@ -403,14 +478,26 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const onCanPlay = () => dispatch({ type: 'SET_LOADING', value: false });
     // Keep React state in sync when the platform pauses or resumes the media
     // element outside our controls (phone call, audio-focus change, headphone
-    // unplug, lock-screen / OS media controls). Without this the UI and Media
-    // Session can claim "playing" while the element is actually paused.
+    // unplug, lock-screen / OS media controls). A pause that arrives while we
+    // still intend to play is treated as an interruption: the UI shows paused
+    // for the moment, and we ask to resume shortly (see attemptAutoResume).
     const onPause = () => {
       if (!stateRef.current.isPlaying) return;
       if (audio.ended || audio.readyState === 0) return;
+      // With Media Session available, intentional pauses (UI, lock screen,
+      // headset buttons) have already flipped state before the element pauses,
+      // so this path is a system interruption. Without it we cannot tell the
+      // two apart reliably, so only sync the UI.
+      if ('mediaSession' in navigator) {
+        externalPauseRef.current = true;
+        startAutoResume(false);
+      }
       dispatch({ type: 'SET_PLAYING', value: false });
     };
     const onPlay = () => {
+      externalPauseRef.current = false;
+      resumeAttemptsRef.current = 0;
+      clearResumeRetry();
       if (stateRef.current.isPlaying) return;
       dispatch({ type: 'SET_PLAYING', value: true });
     };
@@ -423,6 +510,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (code === 4) message += ' This browser may not support this file’s codec.';
       else if (code === 2) message += ' The file may be unavailable.';
       else message += ' Something interrupted playback.';
+      externalPauseRef.current = false;
+      clearResumeRetry();
       dispatch({ type: 'SET_PLAYING', value: false });
       dispatch({ type: 'SET_LOADING', value: false });
       showToast(message, 'error');
@@ -452,7 +541,79 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener('ended', onEnded);
       audio.removeEventListener('error', onError);
     };
-  }, [audio, safePlay, showToast, updateTrackDuration]);
+  }, [audio, attemptAutoResume, clearResumeRetry, safePlay, showToast, startAutoResume, updateTrackDuration]);
+
+  // Playback watchdog: while there is a current song, nudge the element back
+  // into playing if a platform pause, a missed "ended" event or a stuck
+  // play() call left it stopped while the phone was locked. Running this from
+  // an interval also covers pauses that never fired a pause event at all.
+  useEffect(() => {
+    if (!state.currentId) return;
+    const timer = window.setInterval(() => {
+      const current = stateRef.current;
+      if (!current.currentId || audio.error) return;
+      const playingIntent = current.isPlaying || externalPauseRef.current;
+      if (audio.ended) {
+        if (playingIntent) advanceRef.current(true, 1);
+        return;
+      }
+      if (!audio.paused) return;
+      if (externalPauseRef.current) {
+        // The retry chain stops after its last attempt; the watchdog keeps a
+        // slow nudge going while the app is alive so long interruptions
+        // (calls, long focus loss) recover too.
+        if (resumeTimerRef.current === null) {
+          if (resumeAttemptsRef.current >= AUTO_RESUME_DELAYS.length) {
+            resumeAttemptsRef.current = AUTO_RESUME_DELAYS.length - 1;
+          }
+          attemptResumeRef.current();
+        }
+        return;
+      }
+      if (!current.isPlaying) return;
+      const nearEnd =
+        current.duration > 0 && current.currentTime > 0 && current.currentTime >= current.duration - 0.2;
+      if (nearEnd) {
+        advanceRef.current(true, 1);
+        return;
+      }
+      if (audio.readyState > 0) {
+        const promise = audio.play();
+        promise?.catch(() => {
+          /* the next watchdog tick or visibility change will try again */
+        });
+      }
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [audio, state.currentId]);
+
+  // When the app returns to the foreground, pick playback back up if the
+  // platform paused it while locked or frozen.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (externalPauseRef.current) {
+        startAutoResume(true);
+        return;
+      }
+      const current = stateRef.current;
+      if (current.currentId && current.isPlaying && audio.paused && !audio.ended && !audio.error) {
+        const promise = audio.play();
+        promise?.catch(() => {
+          /* user can still tap play if the browser needs a gesture */
+        });
+      }
+    };
+    const onFocus = () => {
+      if (externalPauseRef.current) startAutoResume(true);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [audio, startAutoResume]);
 
   // Restore the last session once the library has loaded.
   useEffect(() => {
@@ -653,10 +814,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // Clear any saved resume position when a new source loads from a non-restore flow.
   const commitPlay = useCallback(
     (trackId: string, queue: string[], queueIndex: number, shuffle: boolean) => {
+      // A fresh play intent supersedes any pending auto-resume.
+      externalPauseRef.current = false;
+      resumeAttemptsRef.current = 0;
+      clearResumeRetry();
       dispatch({ type: 'PLAY_TRACK', trackId, queue, queueIndex, shuffle });
       recordRecent(trackId);
     },
-    [recordRecent],
+    [clearResumeRetry, recordRecent],
   );
 
   const playCollection = useCallback(
@@ -685,8 +850,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (!current.isPlaying && current.currentId) recordRecent(current.currentId);
+    if (current.isPlaying) {
+      // Explicit pause: cancel any auto-resume so it stays paused.
+      externalPauseRef.current = false;
+      resumeAttemptsRef.current = 0;
+      clearResumeRetry();
+    }
     dispatch({ type: 'SET_PLAYING', value: !current.isPlaying });
-  }, [playCollection, recordRecent]);
+  }, [clearResumeRetry, playCollection, recordRecent]);
 
   const playTrack = useCallback(
     (trackId: string, contextIds?: string[], options?: PlayTrackOptions) => {

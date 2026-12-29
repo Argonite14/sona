@@ -112,6 +112,14 @@ Playback keeps running when the phone is locked or the app goes to the backgroun
 - Pauses and resumes initiated by the system (phone calls, audio-focus changes, headphone unplugs,
   OS media keys) flow back into the app state and Media Session, so the UI never claims to be
   playing while the element is paused.
+- **Self-healing playback.** If the phone pauses the audio element on its own while Sona still
+  intends to play (for example an Android audio-focus interruption, a notification or a silent
+  background freeze mid-song), Sona notices and asks the element to play again — first after
+  0.6 s, then with a short backoff (1.5, 3, 6, 12, 20 s). A light watchdog also checks every
+  2.5 s for a track that was paused or reached its end without the event being delivered, and
+  resumes or advances it. Explicit pauses from the app, the lock screen or headset buttons are
+  never overridden, and returning to the app retries immediately. If you want it to stay paused,
+  pause it after reopening.
 
 What to expect on real phones:
 
