@@ -1,0 +1,25 @@
+{
+  "name": "sona-native-audio",
+  "version": "1.0.0",
+  "description": "Native background audio engine for Sona: Media3/ExoPlayer on Android, AVPlayer on iOS.",
+  "main": "index.js",
+  "files": [
+    "android/src/main/",
+    "android/build.gradle",
+    "android/proguard-rules.pro",
+    "ios/Sources",
+    "Package.swift",
+    "index.js"
+  ],
+  "capacitor": {
+    "android": {
+      "src": "android"
+    },
+    "ios": {
+      "src": "ios"
+    }
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=9.0.0"
+  }
+}

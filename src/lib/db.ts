@@ -105,6 +105,22 @@ export async function saveStoredTrack(record: StoredTrackRecord): Promise<boolea
   }
 }
 
+/** Looks up one saved track (used to copy imported audio to the native player's cache). */
+export async function getStoredTrackRecord(id: string): Promise<StoredTrackRecord | null> {
+  const db = await openDatabase();
+  if (!db) return null;
+  try {
+    const tx = db.transaction(STORE_NAME, 'readonly');
+    const record = await requestToPromise(
+      tx.objectStore(STORE_NAME).get(id) as IDBRequest<StoredTrackRecord | undefined>,
+    );
+    return record && record.audioBlob instanceof Blob ? record : null;
+  } catch (error) {
+    console.warn('[Sona] Could not read a saved track from browser storage.', error);
+    return null;
+  }
+}
+
 export async function removeStoredTrack(id: string): Promise<void> {
   const db = await openDatabase();
   if (!db) return;

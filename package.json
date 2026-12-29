@@ -11,16 +11,26 @@
     "typecheck": "tsc --noEmit --pretty false",
     "generate:demo": "python scripts/generate_demo_audio.py",
     "generate:icons": "python scripts/generate_icons.py",
-    "generate:covers": "node scripts/generate_covers.mjs"
+    "generate:covers": "node scripts/generate_covers.mjs",
+    "native:sync:android": "npm run build && cap sync android",
+    "native:sync:ios": "npm run build && cap sync ios",
+    "native:android": "npm run native:sync:android && cd android && gradlew.bat assembleDebug"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
     "@fontsource-variable/manrope": "^5.2.5",
     "lucide-react": "^0.468.0",
     "music-metadata": "^11.0.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "sona-native-audio": "file:native-audio"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

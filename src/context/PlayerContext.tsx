@@ -12,6 +12,24 @@ import {
 import { clamp, pluralize, shuffleArray } from '../lib/format';
 import { fallbackCover } from '../lib/covers';
 import {
+  IS_NATIVE,
+  buildNativeQueue,
+  getNativeState,
+  materializeTrackArtwork,
+  onNativeError,
+  onNativeState,
+  onNativeTime,
+  onNativeTrack,
+  prepareTrackForNative,
+  rematerializeTrackAudio,
+  seekNative,
+  stopNative,
+  syncNativeQueue,
+  type NativePlaybackState,
+} from '../lib/nativeAudio';
+import { App } from '@capacitor/app';
+import type { PluginListenerHandle } from '@capacitor/core';
+import {
   loadPlayerState,
   loadRecentIds,
   savePlayerState,
@@ -50,6 +68,17 @@ type PlayerAction =
   | { type: 'SET_SHUFFLE'; value: boolean; queue?: string[]; queueIndex?: number }
   | { type: 'SET_REPEAT'; value: RepeatMode }
   | { type: 'SET_QUEUE'; queue: string[]; queueIndex: number }
+  | {
+      type: 'NATIVE_TRACK';
+      trackId: string;
+      queueIndex: number;
+      isPlaying: boolean;
+      currentTime: number;
+      duration: number;
+      ended: boolean;
+    }
+  | { type: 'NATIVE_STATE'; isPlaying: boolean; ended: boolean; position?: number }
+  | { type: 'NATIVE_TIME'; position: number; duration: number; buffered: number }
   | { type: 'CLEAR' };
 
 function createInitialState(): PlayerState {
@@ -136,6 +165,34 @@ function reducer(state: PlayerState, action: PlayerAction): PlayerState {
       return { ...state, repeat: action.value };
     case 'SET_QUEUE':
       return { ...state, queue: action.queue, queueIndex: action.queueIndex };
+    case 'NATIVE_TRACK': {
+      const sameTrack = state.currentId === action.trackId;
+      return {
+        ...state,
+        currentId: action.trackId,
+        queueIndex: action.queueIndex,
+        isPlaying: action.isPlaying && !action.ended,
+        currentTime: action.ended ? 0 : Math.max(0, action.currentTime),
+        duration: action.duration > 0 ? action.duration : sameTrack ? state.duration : 0,
+        buffered: sameTrack ? state.buffered : 0,
+        loading: false,
+      };
+    }
+    case 'NATIVE_STATE':
+      return {
+        ...state,
+        isPlaying: action.isPlaying && !action.ended,
+        currentTime: action.ended ? 0 : action.position != null ? Math.max(0, action.position) : state.currentTime,
+        loading: false,
+      };
+    case 'NATIVE_TIME':
+      return {
+        ...state,
+        currentTime: Math.max(0, action.position),
+        duration: action.duration > 0 ? action.duration : state.duration,
+        buffered:
+          action.duration > 0 ? clamp(action.buffered / action.duration, 0, 1) : state.buffered,
+      };
     case 'CLEAR':
       return {
         ...state,
@@ -209,6 +266,14 @@ function toAbsoluteUrl(url: string): string {
  */
 const AUTO_RESUME_DELAYS = [600, 1500, 3000, 6000, 12000, 20000];
 
+/**
+ * How many upcoming local tracks are copied to the native player's cache
+ * ahead of the current song. This lets the OS continue through the queue
+ * while the WebView is suspended, without mirroring the whole library.
+ */
+const NATIVE_LOOKAHEAD = 12;
+const NATIVE_ART_LOOKAHEAD = 3;
+
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const { tracks, tracksById, loading: libraryLoading, updateTrackDuration } = useLibrary();
   const { showToast } = useToast();
@@ -248,6 +313,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const resumeAttemptsRef = useRef(0);
   const resumeTimerRef = useRef<number | null>(null);
   const attemptResumeRef = useRef<() => void>(() => {});
+  // Native playback (Capacitor shell) mirrors the JS queue onto Media3/AVPlayer.
+  const nativeStateRef = useRef<NativePlaybackState | null>(null);
+  const nativeRunRef = useRef(0);
+  const nativeReconciledRef = useRef(false);
+  const nativeForceReloadRef = useRef(false);
+  const nativeErrorRetriesRef = useRef(new Map<string, number>());
+  const [nativeSyncNonce, setNativeSyncNonce] = useState(0);
 
   const currentTrack = state.currentId ? tracksById.get(state.currentId) ?? null : null;
 
@@ -349,6 +421,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // Safari in particular) keep attached media elements alive more reliably
   // when the screen locks or the app moves to the background.
   useEffect(() => {
+    if (IS_NATIVE) return;
     audio.hidden = true;
     audio.setAttribute('playsinline', '');
     audio.setAttribute('aria-hidden', 'true');
@@ -363,6 +436,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // Safari 17+) that this is primary playback audio: keep it going while the
   // screen is locked and when the ring/silent switch is set to silent.
   useEffect(() => {
+    if (IS_NATIVE) return;
     const nav = navigator as Navigator & { audioSession?: { type?: string } };
     const session = nav.audioSession;
     if (!session) return;
@@ -383,12 +457,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // Keep the audio element volume/mute in sync with state.
   useEffect(() => {
+    if (IS_NATIVE) return;
     audio.volume = state.volume;
     audio.muted = state.muted;
   }, [audio, state.volume, state.muted]);
 
   // Load a newly selected source.
   useEffect(() => {
+    if (IS_NATIVE) return;
     const track = state.currentId ? tracksById.get(state.currentId) : undefined;
     if (!track) {
       externalPauseRef.current = false;
@@ -413,6 +489,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // Start / pause playback in response to play intent.
   useEffect(() => {
+    if (IS_NATIVE) return;
     if (!state.currentId) return;
     if (!state.isPlaying) {
       audio.pause();
@@ -432,6 +509,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // Audio element events (registered once).
   useEffect(() => {
+    if (IS_NATIVE) return;
     const onTimeUpdate = () => {
       dispatch({ type: 'SET_TIME', value: audio.currentTime || 0 });
     };
@@ -548,6 +626,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // play() call left it stopped while the phone was locked. Running this from
   // an interval also covers pauses that never fired a pause event at all.
   useEffect(() => {
+    if (IS_NATIVE) return;
     if (!state.currentId) return;
     const timer = window.setInterval(() => {
       const current = stateRef.current;
@@ -590,6 +669,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // When the app returns to the foreground, pick playback back up if the
   // platform paused it while locked or frozen.
   useEffect(() => {
+    if (IS_NATIVE) return;
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
       if (externalPauseRef.current) {
@@ -738,7 +818,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // Media Session: lock-screen / notification controls on mobile.
   useEffect(() => {
-    if (!('mediaSession' in navigator)) return;
+    if (IS_NATIVE || !('mediaSession' in navigator)) return;
     const session = navigator.mediaSession;
     if (!currentTrack) {
       session.metadata = null;
@@ -766,7 +846,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [currentTrack, state.isPlaying]);
 
   useEffect(() => {
-    if (!('mediaSession' in navigator)) return;
+    if (IS_NATIVE || !('mediaSession' in navigator)) return;
     if (!state.currentId || !state.duration || !Number.isFinite(state.duration)) return;
     try {
       navigator.mediaSession.setPositionState?.({
@@ -780,7 +860,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [state.currentId, state.duration, state.currentTime]);
 
   useEffect(() => {
-    if (!('mediaSession' in navigator)) return;
+    if (IS_NATIVE || !('mediaSession' in navigator)) return;
     const session = navigator.mediaSession;
     const set = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
       try {
@@ -810,6 +890,310 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       set('stop', null);
     };
   }, []);
+
+  // Native engine events (Capacitor shell only). The native player can change
+  // tracks on its own (track finished while locked, lock-screen next/previous)
+  // and reports its transport state back here.
+  useEffect(() => {
+    if (!IS_NATIVE) return;
+    let disposed = false;
+    const handles: PluginListenerHandle[] = [];
+    const keep = (promise: Promise<PluginListenerHandle>) => {
+      promise
+        .then((handle) => {
+          if (disposed) handle.remove().catch(() => {});
+          else handles.push(handle);
+        })
+        .catch((error: unknown) => console.warn('[Sona] Native listener failed', error));
+    };
+    keep(
+      onNativeTrack((payload) => {
+        if (disposed || !payload.currentId) return;
+        const current = stateRef.current;
+        const queueIndex = current.queue.indexOf(payload.currentId);
+        if (queueIndex < 0) return;
+        pendingRestoreRef.current = null;
+        dispatch({
+          type: 'NATIVE_TRACK',
+          trackId: payload.currentId,
+          queueIndex,
+          isPlaying: Boolean(payload.isPlaying),
+          currentTime: payload.position || 0,
+          duration: payload.duration || 0,
+          ended: Boolean(payload.ended),
+        });
+        recordRecent(payload.currentId);
+      }),
+    );
+    keep(
+      onNativeState((payload) => {
+        if (disposed) return;
+        const current = stateRef.current;
+        if (payload.currentId && payload.currentId !== current.currentId) {
+          const queueIndex = current.queue.indexOf(payload.currentId);
+          if (queueIndex >= 0) {
+            pendingRestoreRef.current = null;
+            dispatch({
+              type: 'NATIVE_TRACK',
+              trackId: payload.currentId,
+              queueIndex,
+              isPlaying: Boolean(payload.isPlaying),
+              currentTime: payload.position || 0,
+              duration: 0,
+              ended: Boolean(payload.ended),
+            });
+            recordRecent(payload.currentId);
+            return;
+          }
+        }
+        dispatch({
+          type: 'NATIVE_STATE',
+          isPlaying: Boolean(payload.isPlaying),
+          ended: Boolean(payload.ended),
+          position: payload.position,
+        });
+      }),
+    );
+    keep(
+      onNativeTime((payload) => {
+        if (disposed) return;
+        dispatch({
+          type: 'NATIVE_TIME',
+          position: payload.position || 0,
+          duration: payload.duration || 0,
+          buffered: payload.buffered || 0,
+        });
+      }),
+    );
+    keep(
+      onNativeError((payload) => {
+        if (disposed) return;
+        const current = stateRef.current;
+        const track = current.currentId ? tracksByIdRef.current.get(current.currentId) : null;
+        console.warn('[Sona] Native playback error:', payload.message);
+        if (track?.source === 'local') {
+          const attempts = nativeErrorRetriesRef.current.get(track.id) ?? 0;
+          if (attempts < 2) {
+            nativeErrorRetriesRef.current.set(track.id, attempts + 1);
+            void rematerializeTrackAudio(track)
+              .then(() => {
+                if (disposed) return;
+                nativeForceReloadRef.current = true;
+                setNativeSyncNonce((value) => value + 1);
+              })
+              .catch(() => {
+                if (!disposed) {
+                  showToast(
+                    `Couldn't play “${track.title}”. The audio file could not be prepared.`,
+                    'error',
+                  );
+                }
+              });
+            return;
+          }
+        }
+        showToast(
+          track ? `Couldn't play “${track.title}”. ${payload.message}` : "Couldn't play this track.",
+          'error',
+        );
+      }),
+    );
+
+    // While the WebView was suspended the native player may have moved on to
+    // another song or paused without those events reaching JS. Re-read the
+    // native state whenever the app comes back to the foreground.
+    const adoptSnapshot = (snapshot: NativePlaybackState) => {
+      if (disposed || !snapshot?.currentId) return;
+      const current = stateRef.current;
+      const queueIndex = current.queue.indexOf(snapshot.currentId);
+      if (queueIndex < 0) return;
+      nativeStateRef.current = snapshot;
+      if (snapshot.currentId !== current.currentId) {
+        pendingRestoreRef.current = null;
+        dispatch({
+          type: 'NATIVE_TRACK',
+          trackId: snapshot.currentId,
+          queueIndex,
+          isPlaying: Boolean(snapshot.isPlaying),
+          currentTime: snapshot.position || 0,
+          duration: snapshot.duration || 0,
+          ended: Boolean(snapshot.ended),
+        });
+        recordRecent(snapshot.currentId);
+        return;
+      }
+      const movedALot = Math.abs((snapshot.position || 0) - current.currentTime) > 2;
+      if (Boolean(snapshot.isPlaying) !== current.isPlaying || movedALot || snapshot.ended) {
+        dispatch({
+          type: 'NATIVE_STATE',
+          isPlaying: Boolean(snapshot.isPlaying),
+          ended: Boolean(snapshot.ended),
+          position: snapshot.position,
+        });
+      }
+    };
+    keep(
+      App.addListener('appStateChange', ({ isActive }) => {
+        if (!isActive || disposed) return;
+        getNativeState()
+          .then((snapshot) => {
+            if (disposed) return;
+            if (!snapshot || !snapshot.currentId) return;
+            adoptSnapshot(snapshot);
+          })
+          .catch((error: unknown) => console.warn('[Sona] Could not read the native player state', error));
+      }),
+    );
+    return () => {
+      disposed = true;
+      for (const handle of handles) handle.remove().catch(() => {});
+    };
+  }, [recordRecent, showToast]);
+
+  // Mirror the JS queue onto the native player. The JS side stays the source
+  // of truth for queue order, shuffle and repeat; the native side owns the
+  // actual playback so it keeps running when the WebView is suspended.
+  useEffect(() => {
+    if (!IS_NATIVE || !storageReady) return;
+    const current = stateRef.current;
+    const byId = tracksByIdRef.current;
+    const queue = current.queue.filter((id) => byId.has(id));
+    if (!current.currentId || queue.length === 0) {
+      if (nativeStateRef.current?.currentId) {
+        nativeStateRef.current = null;
+        stopNative().catch((error: unknown) => console.warn('[Sona] Native stop failed', error));
+      }
+      return;
+    }
+    const currentTrack = byId.get(current.currentId);
+    if (!currentTrack) return;
+
+    const runId = ++nativeRunRef.current;
+    let cancelled = false;
+    const isCurrentRun = () => !cancelled && runId === nativeRunRef.current;
+
+    const run = async () => {
+      // On the very first sync, adopt a native session that is still alive
+      // from before the WebView was recreated (Android foreground service).
+      if (!nativeReconciledRef.current) {
+        nativeReconciledRef.current = true;
+        try {
+          const snapshot = await getNativeState();
+          if (!isCurrentRun()) return;
+          if (snapshot && snapshot.currentId && queue.includes(snapshot.currentId)) {
+            nativeStateRef.current = snapshot;
+            if (snapshot.currentId !== current.currentId) {
+              // Native moved on while the WebView was gone (e.g. the last song
+              // finished with the app closed). Adopt its track; the next sync
+              // keeps playing from where it is.
+              pendingRestoreRef.current = null;
+              dispatch({
+                type: 'NATIVE_TRACK',
+                trackId: snapshot.currentId,
+                queueIndex: queue.indexOf(snapshot.currentId),
+                isPlaying: Boolean(snapshot.isPlaying),
+                currentTime: snapshot.position || 0,
+                duration: snapshot.duration || 0,
+                ended: Boolean(snapshot.ended),
+              });
+              recordRecent(snapshot.currentId);
+              return;
+            }
+            pendingRestoreRef.current = snapshot.position > 0.5 ? snapshot.position : null;
+            if (snapshot.isPlaying && !current.isPlaying) {
+              dispatch({
+                type: 'NATIVE_STATE',
+                isPlaying: true,
+                ended: false,
+                position: snapshot.position,
+              });
+              return;
+            }
+            if (snapshot.position > 0.5 && Math.abs(snapshot.position - current.currentTime) > 1) {
+              dispatch({ type: 'SET_TIME', value: snapshot.position });
+            }
+          }
+        } catch (error) {
+          console.warn('[Sona] Could not read the native player state', error);
+        }
+      }
+
+      // Make sure the current track (audio first, then artwork) is on disk.
+      await prepareTrackForNative(currentTrack);
+      if (!isCurrentRun()) return;
+
+      const index = Math.max(0, queue.indexOf(current.currentId as string));
+      const itemCount = queue.length;
+      // Warm artwork for the next few songs so lock-screen notifications have
+      // covers even if the native player advances before the next sync.
+      const artLookahead =
+        current.repeat === 'one' ? 0 : Math.min(NATIVE_ART_LOOKAHEAD, itemCount - 1);
+      if (artLookahead > 0) {
+        await Promise.all(
+          Array.from({ length: artLookahead }, (_, offset) => {
+            const track = byId.get(queue[(index + offset + 1) % itemCount]);
+            return track ? materializeTrackArtwork(track) : null;
+          }),
+        );
+        if (!isCurrentRun()) return;
+      }
+
+      const reload = nativeForceReloadRef.current;
+      nativeForceReloadRef.current = false;
+      const snapshot = await syncNativeQueue({
+        items: buildNativeQueue(queue, byId),
+        currentIndex: index,
+        repeat: current.repeat,
+        isPlaying: current.isPlaying,
+        volume: current.muted ? 0 : current.volume,
+        startPosition: pendingRestoreRef.current ?? 0,
+        reload,
+      });
+      if (!isCurrentRun()) return;
+      pendingRestoreRef.current = null;
+      nativeStateRef.current = snapshot;
+
+      // Copy upcoming local tracks in the background so the native player can
+      // keep advancing through the queue while the WebView is suspended.
+      const lookahead =
+        current.repeat === 'one' ? 0 : Math.min(NATIVE_LOOKAHEAD, itemCount - 1);
+      for (let step = 1; step <= lookahead; step += 1) {
+        if (!isCurrentRun()) return;
+        const track = byId.get(queue[(index + step) % itemCount]);
+        if (!track) continue;
+        try {
+          await prepareTrackForNative(track);
+        } catch (error) {
+          console.warn('[Sona] Could not prepare a track for background playback', track.title, error);
+        }
+      }
+    };
+
+    void run().catch((error: unknown) => {
+      console.warn('[Sona] Native queue sync failed', error);
+      if (!isCurrentRun()) return;
+      dispatch({ type: 'SET_PLAYING', value: false });
+      dispatch({ type: 'SET_LOADING', value: false });
+      showToast("Couldn't start playback on this device.", 'error');
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    state.currentId,
+    state.queue,
+    state.queueIndex,
+    state.repeat,
+    state.isPlaying,
+    state.volume,
+    state.muted,
+    state.playRequestId,
+    storageReady,
+    nativeSyncNonce,
+    recordRecent,
+    showToast,
+  ]);
 
   // Clear any saved resume position when a new source loads from a non-restore flow.
   const commitPlay = useCallback(
@@ -882,7 +1266,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           index = 0;
         }
         pendingRestoreRef.current = null;
-        if (audio.readyState >= 1) {
+        if (IS_NATIVE) {
+          if (nativeStateRef.current?.currentId === trackId) {
+            seekNative(0).catch((error: unknown) => console.warn('[Sona] Native seek failed', error));
+          }
+          dispatch({ type: 'SET_TIME', value: 0 });
+        } else if (audio.readyState >= 1) {
           try {
             audio.currentTime = 0;
           } catch {
@@ -895,7 +1284,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       // Resume the current track at an explicit position (hero "Resume").
       if (current.currentId === trackId && options?.resumeAt != null) {
-        if (audio.readyState >= 1) {
+        if (IS_NATIVE) {
+          const max = audio.duration || current.duration || options.resumeAt;
+          const target = clamp(options.resumeAt, 0, Math.max(0, max - 0.05));
+          if (nativeStateRef.current?.currentId === trackId) {
+            seekNative(target).catch((error: unknown) => console.warn('[Sona] Native seek failed', error));
+          } else {
+            pendingRestoreRef.current = target;
+          }
+          dispatch({ type: 'SET_TIME', value: target });
+        } else if (audio.readyState >= 1) {
           try {
             audio.currentTime = clamp(options.resumeAt, 0, Math.max(0, (audio.duration || current.duration) - 0.05));
           } catch {
@@ -936,6 +1334,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const max = current.duration > 0 ? current.duration : audio.duration;
       const limit = Number.isFinite(max) && max > 0 ? max : Math.max(0, seconds);
       const target = clamp(seconds, 0, limit);
+      if (IS_NATIVE) {
+        if (nativeStateRef.current?.currentId === current.currentId) {
+          seekNative(target).catch((error: unknown) => console.warn('[Sona] Native seek failed', error));
+        } else {
+          pendingRestoreRef.current = target;
+        }
+        dispatch({ type: 'SET_TIME', value: target });
+        return;
+      }
       if (audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration > 0) {
         try {
           audio.currentTime = clamp(target, 0, Math.max(0, audio.duration - 0.05));
@@ -1001,15 +1408,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const byId = tracksByIdRef.current;
       if (!current.currentId || current.queue.length === 0) return;
 
-      if (auto && current.repeat === 'one') {
-        pendingRestoreRef.current = null;
+      const restartAtZero = () => {
+        if (IS_NATIVE) {
+          if (nativeStateRef.current?.currentId === current.currentId) {
+            seekNative(0).catch((error: unknown) => console.warn('[Sona] Native seek failed', error));
+          }
+          return;
+        }
         try {
           audio.currentTime = 0;
         } catch {
           /* noop */
         }
+      };
+
+      if (auto && current.repeat === 'one') {
+        pendingRestoreRef.current = null;
+        restartAtZero();
         dispatch({ type: 'SET_TIME', value: 0 });
-        safePlay();
+        if (!IS_NATIVE) safePlay();
         return;
       }
 
@@ -1021,11 +1438,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       if (nextIndex >= queue.length) {
         if (auto && current.repeat !== 'all') {
-          pendingRestoreRef.current = 0;
-          try {
-            audio.currentTime = 0;
-          } catch {
-            /* noop */
+          pendingRestoreRef.current = IS_NATIVE ? null : 0;
+          if (IS_NATIVE) {
+            if (nativeStateRef.current?.currentId === current.currentId) {
+              seekNative(0).catch(() => {});
+            }
+          } else {
+            try {
+              audio.currentTime = 0;
+            } catch {
+              /* noop */
+            }
           }
           dispatch({ type: 'SET_PLAYING', value: false });
           dispatch({ type: 'SET_TIME', value: 0 });
@@ -1037,11 +1460,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           nextIndex = queue.length - 1;
         } else {
           pendingRestoreRef.current = null;
-          try {
-            audio.currentTime = 0;
-          } catch {
-            /* noop */
-          }
+          restartAtZero();
           dispatch({ type: 'SET_TIME', value: 0 });
           return;
         }
@@ -1050,11 +1469,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const nextId = queue[nextIndex];
       if (nextId === current.currentId) {
         pendingRestoreRef.current = null;
-        try {
-          audio.currentTime = 0;
-        } catch {
-          /* noop */
-        }
+        restartAtZero();
         dispatch({ type: 'SET_TIME', value: 0 });
         if (!current.isPlaying) dispatch({ type: 'SET_PLAYING', value: true });
         return;
@@ -1067,7 +1482,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // keeps the gap between songs short and preserves the element's active
       // playback session with the OS.
       const nextTrack = byId.get(nextId);
-      if (auto && nextTrack && nextTrack.src !== loadedSrcRef.current) {
+      if (!IS_NATIVE && auto && nextTrack && nextTrack.src !== loadedSrcRef.current) {
         loadedSrcRef.current = nextTrack.src;
         audio.src = nextTrack.src;
         audio.load();
@@ -1156,6 +1571,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   );
 
   const flacSupported = useMemo(() => {
+    if (IS_NATIVE) return true;
     try {
       const probe = document.createElement('audio');
       return Boolean(probe.canPlayType('audio/flac') || probe.canPlayType('audio/x-flac') || probe.canPlayType('audio/flac; codecs="flac"'));

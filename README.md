@@ -134,6 +134,76 @@ What to expect on real phones:
 - The current track, queue and position are saved continuously (including when the app is hidden),
   so if the OS does stop the app, reopening Sona resumes where you left off.
 
+## Native Android and iOS apps (Capacitor)
+
+The same React UI also ships as native Android and iOS apps through
+[Capacitor 9](https://capacitorjs.com/). The browser PWA is unchanged and remains the default
+`npm run build` output. In the native shells, playback is handed to a real platform audio engine
+instead of the WebView `<audio>` element:
+
+- **Android:** Media3 / ExoPlayer inside a `MediaSessionService`
+  (`native-audio/android/.../SonaPlaybackService.kt`), with a Media3 media notification and
+  lock-screen controls. The service keeps playing when the app is backgrounded, the WebView is
+  suspended or the activity is destroyed.
+- **iOS:** `AVPlayer` with the `playback` audio session, `UIBackgroundModes: audio`, Now Playing
+  info and `MPRemoteCommandCenter` remote controls
+  (`native-audio/ios/.../SonaAudioPlugin.swift`).
+- **Queue ownership stays in JS.** The React player (`src/context/PlayerContext.tsx`) remains the
+  source of truth for queue order, shuffle and repeat and mirrors the queue to the native engine
+  (`syncQueue`). The native engine auto-advances, handles next/previous from the lock screen and
+  reports track / state changes back, so music keeps playing through the queue while the WebView
+  is frozen.
+- **Track sources.** Bundled demo FLACs are played from the app bundle. Imported tracks live in
+  IndexedDB as before and are copied on demand (in base64 chunks through
+  `@capacitor/filesystem`) into the app cache directory; the current track and the next 12
+  upcoming tracks are prepared, artwork included, so the native player can continue when the app
+  is suspended. Deleting a track removes its cached files. Tracks streamed from the PC folder
+  bridge are passed to the native player directly over HTTP.
+- **Integrity checks.** If the native engine reports a playback error for an imported track, Sona
+  re-copies the file and retries before showing an error. When the app returns to the foreground
+  it re-reads the native state, so the UI catches up with anything that happened while it was
+  suspended.
+
+### Building and running
+
+Prerequisites: Node.js 20+; for Android, Android Studio (or the Android SDK with platform 37 and
+JDK 21, which Capacitor 9 uses); for iOS, a Mac with Xcode (deployment target iOS 16).
+
+```powershell
+npm install
+npm run native:sync:android   # build the web app, then cap sync android
+npm run native:android        # same, then gradlew assembleDebug on Windows
+npx cap open android          # or open the android/ folder in Android Studio
+```
+
+The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. On macOS:
+
+```bash
+npm run native:sync:ios       # build the web app, then cap sync ios
+npx cap open ios              # build and run from Xcode on a device / simulator
+```
+
+`npx cap sync ios` creates the `ios/App/CapApp-SPM/symlinks/capacitor-ios` link that Swift Package
+Manager needs, so run it on macOS (it cannot create symlinks on Windows). The generated
+`ios/App/App/capacitor.config.json` and the plugin list are refreshed by that command.
+
+### Native notes and limitations
+
+- This repository's Android debug build has been compiled locally (Gradle 9.8.2 / AGP 9.4.1 /
+  compileSdk 37), and the web/PWA side is regression-tested in a mobile browser. The apps have
+  **not** been run on a physical device or emulator here, and the iOS Swift plugin has **not** been
+  compiled in this workspace (it needs Xcode on macOS). Treat iOS as needing a build pass on a Mac.
+- On Android 13+ the app asks for notification permission on first launch so the media playback
+  notification is visible; lock-screen controls themselves come from the Media Session.
+- Cleartext HTTP is enabled on both platforms (`android:usesCleartextTraffic` in the Android
+  manifest, `NSAllowsArbitraryLoads` / `NSAllowsLocalNetworking` in `Info.plist`) so the native
+  player can stream from the plain-HTTP local folder bridge on your network.
+- Imported tracks are copied to the app's cache in addition to IndexedDB, roughly doubling their
+  storage use while queued. The OS may evict cache files when storage runs low; Sona re-copies a
+  missing file on demand and retries once.
+- Native builds do not register the service worker (the shell loads bundled assets directly); the
+  browser PWA continues to use it.
+
 ## Your music on this PC (local folder)
 
 On this machine Sona ships connected to **`E:\music\Hi-lossless`**. Start Sona locally with
@@ -320,12 +390,18 @@ src/
   hooks/           useLyrics (lazy lyrics loader, session cache, retry), useTheme,
                    useGlidingIndicator (animated active-tab glider)
   lib/             IndexedDB, metadata parsing, file traversal, storage, waveform,
-                   LRC parser/timing, LRCLIB client, folder-library client, theme helpers
+                   LRC parser/timing, LRCLIB client, folder-library client, theme helpers,
+                   nativeAudio.ts (native queue mirror + cache materialisation)
   views/           Home, Search, Library, Loved, Album, Settings (appearance)
   App.tsx          shell, hash router, drag/drop, shortcuts, imports
   styles.css       semantic design tokens (light + dark) and all responsive layout
 index.html         pre-paint theme bootstrap, meta tags, static boot splash
 vite.config.ts     Vite + PWA manifest and Workbox configuration
+capacitor.config.ts  Capacitor app id, web dir and native platform settings
+native-audio/      local Capacitor plugin: Media3/ExoPlayer service (Android),
+                   AVPlayer engine (iOS), Swift Package manifest
+android/           generated Capacitor Android project (Gradle)
+ios/               generated Capacitor iOS project (Xcode / Swift Package Manager)
 ```
 
 ## Deployment
@@ -379,6 +455,9 @@ folder API is simply absent, and Sona uses the bundled samples plus browser impo
   Microsoft Edge via `playwright-core`.
 - `npm run generate:icons` — `scripts/generate_icons.py` renders the app icons and favicons with
   Pillow.
+- `npm run native:sync:android`, `npm run native:sync:ios` — build the web app and copy it plus
+  the local `native-audio` plugin into the native projects.
+- `npm run native:android` — sync and build a debug APK (`gradlew.bat assembleDebug`).
 
 All artwork, icons, demo songs, their names and their lyrics are original and generated for this
 project; no third-party music or cover art is included. Synced lyrics for your own songs come
@@ -387,5 +466,5 @@ from the files themselves (embedded tags or `.lrc` sidecars) or from the communi
 
 Open-source dependencies: React, Vite, Lucide icons (ISC), `music-metadata` (MIT),
 `@fontsource-variable/manrope` bundling the Manrope typeface (SIL Open Font License),
-`vite-plugin-pwa` / Workbox (MIT). Playwright Core and Pillow are used only by the generator
-scripts.
+`vite-plugin-pwa` / Workbox (MIT), Capacitor (MIT), AndroidX Media3 (Apache 2.0). Playwright Core
+and Pillow are used only by the generator scripts.

@@ -14,6 +14,7 @@ import { pluralize } from '../lib/format';
 import { fetchFolderLibrary } from '../lib/folderLibrary';
 import { albumIdFor, buildAlbums, buildArtists } from '../lib/library';
 import { isSupportedAudioFile, parseAudioFile } from '../lib/metadata';
+import { removeCachedTrackFiles } from '../lib/nativeAudio';
 import {
   loadFavorites,
   loadHiddenDemoIds,
@@ -360,6 +361,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           }, 250);
         }
         await removeStoredTrack(id);
+        void removeCachedTrackFiles(track);
       }
       setFavorites((prev) => prev.filter((favId) => favId !== id));
       showToast(`Removed “${track.title}” from your library.`, 'info');
