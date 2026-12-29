@@ -26,8 +26,11 @@ FLAC files. The PC-folder streaming bridge is only available when you run Sona l
   every song from disk — all 329 FLACs, 16- and 24-bit, up to 192 kHz — with nothing copied into
   the browser. See [Your music on this PC](#your-music-on-this-pc-local-folder).
 - **A real playback engine.** Queue with play-next / add-to-queue, shuffle, repeat off / all / one,
-  waveform seeking, 5-second skips, volume and mute, Media Session controls (lock screen /
-  hardware keys) and resume-where-you-left-off persistence.
+  waveform seeking, 5-second skips, volume and mute, resume-where-you-left-off persistence, and
+  background / lock-screen playback with Media Session controls (see
+  [Phones](#phones-swipe-actions-background-playback-and-lock-screen)).
+- **Swipe gestures on phones.** Swipe a song row right to add it to the queue, or left to play it
+  next, with a springy action reveal and a ••• menu fallback for non-touch input.
 - **Synced lyrics that glide like Apple Music.** Open the lyrics view from the Now Playing rail or
   the mobile sheet: the current line stays bold and centred while the column eases smoothly from
   line to line. Tap a lyric to seek there, or scroll to browse. See
@@ -71,6 +74,57 @@ Open the production build in a Chromium-based browser or Safari and use the brow
 button in the address bar (or “Add to Home Screen” on iOS/iPadOS). The installed app opens
 standalone and keeps working offline for the bundled sample library; imported tracks are stored
 in the browser profile’s IndexedDB.
+
+## Phones: swipe actions, background playback and lock screen
+
+### Swipe actions on songs
+
+In the mobile layout every song row — in Library, Home, Search, Loved and album track lists —
+responds to horizontal swipes:
+
+- **Swipe right** to **Add to queue** (the row slides to reveal the blue “Add to queue” panel).
+- **Swipe left** to **Play next** (the row slides to reveal the red “Play next” panel).
+
+Drag about 72 px (just over a fifth of a phone-width row) and release to run the action; release
+earlier and the row springs back. The action panel fills in and the icon pops as you cross the
+threshold, with a short vibration tick on devices that support it. Vertical drags still scroll the
+page (rows use `touch-action: pan-y`), a tap still plays the song, a drag never also triggers the
+play button, and mouse drags on desktop are ignored. Both actions remain in the ••• menu as the
+keyboard / screen-reader fallback.
+
+The gesture logic lives in `src/components/TrackRow.tsx` (pointer events with the `SWIPE_COMMIT`
+and `SWIPE_MAX` thresholds) and is styled with the `--swipe-*` tokens in `src/styles.css`, so it
+follows the light and dark themes.
+
+### Locked-screen and background playback
+
+Playback keeps running when the phone is locked or the app goes to the background:
+
+- The `<audio>` element is attached to the document instead of living detached in memory, and on
+  browsers with the AudioSession API (iOS / Safari 17+) Sona requests the `playback` session type,
+  so music continues with the screen off and with the ring/silent switch set to silent.
+- Media Session metadata, playback state, position and handlers (`play`, `pause`,
+  `previoustrack`, `nexttrack`, `seekbackward`, `seekforward`, `seekto`, `stop`) keep the lock
+  screen and notification controls in sync with the app.
+- When a song ends while the phone is locked, Sona starts the next track straight on the audio
+  element instead of waiting for a React re-render, so gaps between songs stay short even when the
+  background page is throttled.
+- Pauses and resumes initiated by the system (phone calls, audio-focus changes, headphone unplugs,
+  OS media keys) flow back into the app state and Media Session, so the UI never claims to be
+  playing while the element is paused.
+
+What to expect on real phones:
+
+- For lock-screen controls and the most reliable background playback, use the hosted HTTPS site
+  (`https://argonite14.github.io/sona/`) or install it to the home screen, and import your music
+  into the app. Media Session and service workers need a secure context, so the plain-HTTP LAN
+  address from `npm run preview` does not get lock-screen controls.
+- Mobile operating systems cannot be forced to keep a background app alive forever: aggressive
+  battery optimisation on some Android skins may still stop a backgrounded browser unless Sona is
+  exempted / allowed unrestricted battery. Streaming from the PC folder bridge also needs the PC
+  to stay on and reachable — imported tracks stored in IndexedDB keep playing offline.
+- The current track, queue and position are saved continuously (including when the app is hidden),
+  so if the OS does stop the app, reopening Sona resumes where you left off.
 
 ## Your music on this PC (local folder)
 

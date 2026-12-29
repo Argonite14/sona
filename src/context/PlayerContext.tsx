@@ -272,6 +272,42 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [audio, showToast]);
 
+  // Keep the audio element mounted in the document. Mobile browsers (iOS
+  // Safari in particular) keep attached media elements alive more reliably
+  // when the screen locks or the app moves to the background.
+  useEffect(() => {
+    audio.hidden = true;
+    audio.setAttribute('playsinline', '');
+    audio.setAttribute('aria-hidden', 'true');
+    audio.setAttribute('data-sona-audio', '');
+    document.body.appendChild(audio);
+    return () => {
+      audio.remove();
+    };
+  }, [audio]);
+
+  // Tell platforms that can distinguish audio roles (AudioSession API, iOS /
+  // Safari 17+) that this is primary playback audio: keep it going while the
+  // screen is locked and when the ring/silent switch is set to silent.
+  useEffect(() => {
+    const nav = navigator as Navigator & { audioSession?: { type?: string } };
+    const session = nav.audioSession;
+    if (!session) return;
+    const previous = session.type;
+    try {
+      session.type = 'playback';
+    } catch {
+      /* Unsupported session type on this browser — ignore. */
+    }
+    return () => {
+      try {
+        if (previous) session.type = previous;
+      } catch {
+        /* noop */
+      }
+    };
+  }, []);
+
   // Keep the audio element volume/mute in sync with state.
   useEffect(() => {
     audio.volume = state.volume;
@@ -365,6 +401,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     };
     const onPlaying = () => dispatch({ type: 'SET_LOADING', value: false });
     const onCanPlay = () => dispatch({ type: 'SET_LOADING', value: false });
+    // Keep React state in sync when the platform pauses or resumes the media
+    // element outside our controls (phone call, audio-focus change, headphone
+    // unplug, lock-screen / OS media controls). Without this the UI and Media
+    // Session can claim "playing" while the element is actually paused.
+    const onPause = () => {
+      if (!stateRef.current.isPlaying) return;
+      if (audio.ended || audio.readyState === 0) return;
+      dispatch({ type: 'SET_PLAYING', value: false });
+    };
+    const onPlay = () => {
+      if (stateRef.current.isPlaying) return;
+      dispatch({ type: 'SET_PLAYING', value: true });
+    };
     const onEnded = () => advanceRef.current(true, 1);
     const onError = () => {
       if (!loadedSrcRef.current) return;
@@ -386,6 +435,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.addEventListener('waiting', onWaiting);
     audio.addEventListener('playing', onPlaying);
     audio.addEventListener('canplay', onCanPlay);
+    audio.addEventListener('pause', onPause);
+    audio.addEventListener('play', onPlay);
     audio.addEventListener('ended', onEnded);
     audio.addEventListener('error', onError);
     return () => {
@@ -396,6 +447,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener('waiting', onWaiting);
       audio.removeEventListener('playing', onPlaying);
       audio.removeEventListener('canplay', onCanPlay);
+      audio.removeEventListener('pause', onPause);
+      audio.removeEventListener('play', onPlay);
       audio.removeEventListener('ended', onEnded);
       audio.removeEventListener('error', onError);
     };
@@ -837,6 +890,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
 
       pendingRestoreRef.current = null;
+      // When a track ends on its own, start the next one straight on the audio
+      // element instead of waiting for React to re-render and run the effects.
+      // On a locked phone the page can be throttled; continuing imperatively
+      // keeps the gap between songs short and preserves the element's active
+      // playback session with the OS.
+      const nextTrack = byId.get(nextId);
+      if (auto && nextTrack && nextTrack.src !== loadedSrcRef.current) {
+        loadedSrcRef.current = nextTrack.src;
+        audio.src = nextTrack.src;
+        audio.load();
+        safePlay();
+      }
       commitPlay(nextId, queue, nextIndex, current.shuffle);
     },
     [audio, commitPlay, safePlay],

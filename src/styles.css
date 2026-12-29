@@ -90,6 +90,11 @@
   --np-ring-bg: radial-gradient(circle at 50% 40%, rgba(226, 232, 242, 0.7), rgba(244, 246, 250, 0.3));
   --danger-ink: #bf3939;
   --danger-soft: #fdf0f0;
+  --swipe-queue-bg: #e7f0ff;
+  --swipe-queue-ink: #2c5fc4;
+  --swipe-next-bg: #fde9ed;
+  --swipe-next-ink: #c2334a;
+  --swipe-icon-bg: rgba(255, 255, 255, 0.72);
 
   /* Lyric fade scale */
   --lyrics-base: rgba(var(--ink-rgb), 0.36);
@@ -195,6 +200,11 @@
   --np-ring-bg: radial-gradient(circle at 50% 40%, rgba(52, 61, 80, 0.55), rgba(28, 33, 44, 0.18));
   --danger-ink: #ff8e9c;
   --danger-soft: rgba(255, 95, 114, 0.12);
+  --swipe-queue-bg: #1a2740;
+  --swipe-queue-ink: #9dbfff;
+  --swipe-next-bg: #35202a;
+  --swipe-next-ink: #ff9aa7;
+  --swipe-icon-bg: rgba(255, 255, 255, 0.09);
 
   --lyrics-base: rgba(var(--ink-rgb), 0.54);
   --lyrics-near: rgba(var(--ink-rgb), 0.62);
@@ -1632,6 +1642,89 @@ p {
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+
+/* Mobile swipe actions on song rows: swipe right = Add to queue, swipe left =
+   Play next. The action layers sit behind the opaque row and are revealed as
+   the row slides. touch-action: pan-y lets vertical scrolling through to the
+   page. Defined before .track-row so its :hover / .is-active backgrounds win. */
+.track-row-swipe {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.track-row-swipe > .track-row {
+  position: relative;
+  z-index: 1;
+  background: var(--panel);
+  border-radius: inherit;
+  transition:
+    transform 0.26s cubic-bezier(0.22, 0.8, 0.28, 1),
+    background 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.track-row-swipe.is-swiping > .track-row {
+  /* Stay opaque over the action layers even while the finger "hovers". */
+  background: var(--panel);
+  transition: background 0.18s ease;
+  will-change: transform;
+}
+
+.track-row-swipe :focus-visible {
+  outline-offset: -2px;
+}
+
+.track-row-swipe__actions {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 16px;
+  pointer-events: none;
+  font-size: 11.5px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  transition: opacity 0.12s ease;
+}
+
+.track-row-swipe__actions--queue {
+  justify-content: flex-start;
+  background: var(--swipe-queue-bg);
+  color: var(--swipe-queue-ink);
+}
+
+.track-row-swipe__actions--next {
+  justify-content: flex-end;
+  background: var(--swipe-next-bg);
+  color: var(--swipe-next-ink);
+}
+
+.track-row-swipe__label {
+  white-space: nowrap;
+}
+
+.track-row-swipe__icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--swipe-icon-bg);
+  transition: transform 0.16s ease;
+}
+
+.track-row-swipe.is-armed-queue .track-row-swipe__actions--queue .track-row-swipe__icon,
+.track-row-swipe.is-armed-next .track-row-swipe__actions--next .track-row-swipe__icon {
+  transform: scale(1.14);
 }
 
 .track-row {
@@ -5439,6 +5532,18 @@ p {
   }
 
   /* Denser rows: artwork, title, duration and the ••• menu. */
+  .track-row-swipe {
+    border-radius: 15px;
+  }
+
+  .track-row-swipe--album {
+    border-radius: 16px;
+  }
+
+  .track-row-swipe__actions {
+    padding: 0 14px;
+  }
+
   .track-row {
     gap: 2px;
     min-height: 56px;

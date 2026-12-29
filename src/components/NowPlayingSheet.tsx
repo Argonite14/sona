@@ -151,7 +151,8 @@ export function NowPlayingSheet({ onClose, onOpenAlbum }: NowPlayingSheetProps) 
             />
             {entries.length <= 1 && (
               <p className="queue-drawer__hint">
-                Nothing else is queued right now. Use the ••• menu on any song to play it next or add it to the queue.
+                Nothing else is queued right now. Swipe a song right to add it to the queue, swipe it left to
+                play it next, or use the ••• menu.
               </p>
             )}
           </div>
