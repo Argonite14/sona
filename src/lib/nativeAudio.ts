@@ -158,7 +158,8 @@ async function deleteCacheFile(path: string): Promise<void> {
 
 async function writeBlobToCache(path: string, blob: Blob, chunkSize: number): Promise<void> {
   const tempPath = `${path}.part`;
-  await deleteCacheFile(tempPath);
+  // `writeFile` overwrites an existing file, so a stale partial copy (from an
+  // interrupted earlier attempt) is replaced without a separate delete.
   const chunks = Math.max(1, Math.ceil(blob.size / chunkSize));
   for (let index = 0; index < chunks; index += 1) {
     const slice = blob.slice(index * chunkSize, Math.min(blob.size, (index + 1) * chunkSize));

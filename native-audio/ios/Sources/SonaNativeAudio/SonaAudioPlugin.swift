@@ -176,8 +176,8 @@ final class SonaAudioEngine {
 
     // MARK: - Helpers
 
-    var hasActiveQueue: Bool {
-        return !items.isEmpty && currentItem() != nil
+    var isActivelyPlaying: Bool {
+        return effectivePlaying()
     }
 
     private func effectivePlaying() -> Bool {
@@ -602,7 +602,7 @@ public class SonaAudioPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         engine.setupRemoteCommands()
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
-            guard let self, self.engine.hasActiveQueue else { return }
+            guard let self, self.engine.isActivelyPlaying else { return }
             self.notifyListeners("time", data: self.engine.timePayload())
         }
         RunLoop.main.add(timer, forMode: .common)

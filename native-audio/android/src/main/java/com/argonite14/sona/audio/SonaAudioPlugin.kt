@@ -44,7 +44,9 @@ class SonaAudioPlugin : Plugin() {
     private val ticker = object : Runnable {
         override fun run() {
             val c = controller
-            if (c != null && hasListeners("time")) {
+            // Only stream position ticks while something is actually playing:
+            // paused/stopped ticks would wake the WebView for no visible change.
+            if (c != null && hasListeners("time") && effectivePlaying(c)) {
                 notifyListeners("time", timeToJs(c))
             }
             if (tickerRunning) handler.postDelayed(this, 500L)
